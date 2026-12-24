@@ -47,4 +47,7 @@ backend/sql/**/*.sql
 # 构建与工具产物
 dist/
 build/
+# frontend/build 是 Vite 配置依赖的源码，不是构建产物
+!frontend/build/
+!frontend/build/**
 tmp/
