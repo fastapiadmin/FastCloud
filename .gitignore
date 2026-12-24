@@ -1,20 +1,50 @@
-__pycache__
-*.pyc
-*.pyo
-.vscode
-.idea
+# 系统与编辑器
 .DS_Store
-.git
+Thumbs.db
+.idea/
+.vscode/
 
-backend/__pycache__
-backend/.vscode
-backend/.idea
-backend/.DS_Store
-backend/venv
-backend/.venv
-backend/.mypy_cache
-backend/.pytest_cache
-backend/alembic/versions/*
-backend/*.db
-backend/.ruff_cache
-backend/.ruff.toml
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Node / 前端
+node_modules/
+frontend/.eslintcache
+frontend/.stylelintcache
+frontend/*.tsbuildinfo
+frontend/dist/
+frontend/dist-ssr/
+.pnpm-store/
+
+# 本地环境与密钥
+backend/.env
+backend/env/.env.dev
+backend/env/.env.prod
+backend/env/.env.test
+frontend/.env.local
+frontend/.env.*.local
+
+# 运行时数据
+backend/logs/
+*.log
+backend/data/*.db
+backend/data/*.db-*
+backend/static/upload/
+backend/sql/**/*.sql
+*.dump
+*.tmp
+
+# 构建与工具产物
+dist/
+build/
+tmp/

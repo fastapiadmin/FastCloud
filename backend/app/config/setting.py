@@ -1,220 +1,227 @@
+"""FastCloud 配置。
+
+在 FastapiAdmin 配置基础上精简为：SQLite 与系统管理必需项。
+"""
+
 import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.config.path_conf import BASE_DIR
+from app.common.enums import EnvironmentEnum
+from app.config.path_conf import BASE_DIR, ENV_DIR
 
 
 class Settings(BaseSettings):
-    """系统配置类"""
+    model_config = SettingsConfigDict(env_file_encoding="utf-8", extra="ignore")
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-        case_sensitive=True,  # 区分大小写
-    )
+    # 项目环境
+    ENVIRONMENT: EnvironmentEnum = EnvironmentEnum.DEV
 
-    # ================================================= #
-    # ******************* 服务器配置 ****************** #
-    # ================================================= #
-    SERVER_HOST: str = "localhost"  # 允许访问的IP地址
-    SERVER_PORT: int = 8001  # 服务端口
+    # 服务器
+    SERVER_HOST: str = "0.0.0.0"
+    SERVER_PORT: int = 8001
+    WORKERS: int = 1  # SQLite 轻量部署默认单进程
+    IP_LOCATION_ENABLE: bool = False
+    TRUSTED_PROXY_HOPS: int = 0
+    HTTPS_REDIRECT_ENABLED: bool = False
+    TRUSTED_HOST_ENABLED: bool = True
+    OUTBOUND_HTTP_ALLOWED_HOSTS: list[str] = []
 
-    # ================================================= #
-    # ******************* API文档配置 ****************** #
-    # ================================================= #
-    DEBUG: bool = True  # 调试模式
-    TITLE: str = "🎉 FastCloud 🎉 "  # 文档标题
-    VERSION: str = "0.1.0"  # 版本号
-    DESCRIPTION: str = (
-        "该项目是一个基于python的web服务框架，基于fastapi和sqlalchemy实现。"  # 文档描述
-    )
-    SUMMARY: str = "接口汇总"  # 文档概述
-    DOCS_URL: str = "/docs"  # Swagger UI路径
-    REDOC_URL: str = "/redoc"  # ReDoc路径
-    ROOT_PATH: str = "/api/v1"  # API路由前缀
+    # 文档
+    DEBUG: bool = True
+    TITLE: str = "FastCloud"
+    VERSION: str = "1.0.0"
+    DESCRIPTION: str = "从 FastapiAdmin 抽离的轻量后台管理系统"
+    SUMMARY: str = "系统管理 API"
+    DOCS_URL: str = "/docs"
+    REDOC_URL: str = "/redoc"
+    ROOT_PATH: str = "/api/v1"
+    LOGGER_LEVEL: str = "INFO"
 
-    # ================================================= #
-    # ******************** 日志配置 ******************** #
-    # ================================================= #
-    LOGGER_LEVEL: str = "DEBUG" if DEBUG else "INFO"  # 日志级别
-
-    # ================================================= #
-    # ******************** 跨域配置 ******************** #
-    # ================================================= #
-    CORS_ORIGIN_ENABLE: bool = True  # 是否启用跨域
-    ALLOW_ORIGINS: list[str] = ["*"]  # 允许的域名列表
-    ALLOW_METHODS: list[str] = ["*"]  # 允许的HTTP方法
-    ALLOW_HEADERS: list[str] = ["*"]  # 允许的请求头
-    ALLOW_CREDENTIALS: bool = True  # 是否允许携带cookie
+    # 跨域
+    PROD_CORS_ORIGINS: str = ""
+    CORS_STRICT_STARTUP: bool = False
+    ALLOW_METHODS: list[str] = ["*"]
+    ALLOW_HEADERS: list[str] = ["*"]
+    ALLOW_CREDENTIALS: bool = True
     CORS_EXPOSE_HEADERS: list[str] = ["X-Request-ID"]
 
-    # ================================================= #
-    # ******************* 登录认证配置 ****************** #
-    # ================================================= #
-    SECRET_KEY: str = "vgb0tnl9d58+6n-6h-ea&u^1#s0ccp!794=krylxcjq75vzps$"  # JWT密钥
-    ALGORITHM: str = "HS256"  # JWT算法
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 30  # access_token过期时间(秒)30 分钟
-    REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 30  # refresh_token过期时间(秒)30 分钟
-    TOKEN_TYPE: str = "bearer"  # token类型
-    TOKEN_REQUEST_PATH_EXCLUDE: list[str] = [
-        "api/v1/auth/login",
+    # JWT / 会话
+    SECRET_KEY: str = "fastcloud-dev-secret-change-me"  # 生产务必替换
+    ALGORITHM: str = "HS256"
+    JWT_ALGORITHM: str = "RS256"
+    JWT_KEY_ID: str = "v1"
+    JWT_PRIVATE_KEY: str = ""
+    JWT_PUBLIC_KEY: str = ""
+    JWT_PRIVATE_KEY_PATH: str = ""
+    JWT_PUBLIC_KEY_PATH: str = ""
+    JWT_PREVIOUS_KEY_ID: str = ""
+    JWT_PREVIOUS_PUBLIC_KEY_PATH: str = ""
+    JWT_ALLOW_LEGACY_HS256: bool = False
+    JWT_REQUIRE_ASYMMETRIC: bool = False
+    ACCESS_TOKEN_EXPIRE_SECONDS: int = 60 * 15
+    REFRESH_TOKEN_EXPIRE_SECONDS: int = 60 * 60 * 24 * 7
+    TOKEN_TYPE: str = "Bearer"
+    TOKEN_SLIDING_EXPIRE: bool = True
+    SESSION_MAX_LIFETIME_SECONDS: int = 60 * 60 * 24 * 30
+    REFRESH_TOKEN_REUSE_GRACE_SECONDS: int = 10
+    MAX_SESSIONS_PER_USER: int = 0
+    SINGLE_SESSION_BYPASS_DEMO: bool = True
+    DEMO_ENABLE: bool = False
+    REFRESH_COOKIE_NAME: str = "fa_refresh_token"
+    REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"
+    REFRESH_COOKIE_SAMESITE: str = "lax"
+    REFRESH_COOKIE_DOMAIN: str = ""
+    REFRESH_COOKIE_SECURE: bool | None = None
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 10
+
+    # 敏感数据加密
+    DATA_ENCRYPTION_KEY: str | None = None
+    DATA_ENCRYPTION_OLD_KEYS: str = ""
+
+    # 数据库：仅 SQLite
+    DATABASE_NAME: str = "data/fastcloud.db"
+    DATABASE_ECHO: bool | Literal["debug"] = False
+    ECHO_POOL: bool | Literal["debug"] = False
+    POOL_PRE_PING: bool = True
+    POOL_RECYCLE: int = 1800
+    AUTOCOMMIT: bool = False
+    AUTOFLUSH: bool = False
+    AUTOFETCH: bool | None = None
+    EXPIRE_ON_COMMIT: bool = False
+
+    # 验证码
+    CAPTCHA_ENABLE: bool = True
+    CAPTCHA_EXPIRE_SECONDS: int = 60
+    CAPTCHA_MIN_VERIFY_SECONDS: float = 0.2
+
+    TIMEZONE: str = "Asia/Shanghai"
+
+    # 口令策略
+    PASSWORD_MIN_LENGTH: int = 6
+    PASSWORD_MAX_LENGTH: int = 128
+    PASSWORD_IMPORT_DEFAULT: str = "123456"
+
+    # 操作日志 / Gzip / Host 校验
+    OPERATION_RECORD_METHOD: list[str] = ["POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+    GZIP_MIN_SIZE: int = 1000
+    GZIP_COMPRESS_LEVEL: int = 9
+    ALLOWED_HOSTS: list[str] = ["localhost", "127.0.0.1", "[::1]"]
+    ALLOW_LOCALHOST_HOSTS: bool = True
+    LOCALHOST_HOSTS: list[str] = ["localhost", "127.0.0.1", "[::1]"]
+    WHITE_API_LIST_PATH: list[str] = [
         "/api/v1/system/auth/login",
         "/api/v1/system/auth/token/refresh",
         "/api/v1/system/auth/captcha/get",
+        "/api/v1/system/auth/captcha/slider/complete",
         "/api/v1/system/auth/logout",
-        "/api/v1/system/user/current/info",
-        "/api/v1/system/notice/available"
-    ]  # JWT / RBAC 路由白名单
-    TOKEN_SLIDING_EXPIRE: bool = True  # 是否启用滑动过期(用户操作时自动续期)
-
-    # ================================================= #
-    # ******************** 数据库配置 ******************* #
-    # ================================================= #
-    DATABASE_ECHO: bool | Literal["debug"] = False  # 是否显示SQL日志
-    ECHO_POOL: bool | Literal["debug"] = False  # 是否显示连接池日志
-    POOL_PRE_PING: bool = True  # 是否开启连接预检
-    FUTURE: bool = True  # 是否使用SQLAlchemy 2.0特性
-    POOL_RECYCLE: int = 1800  # 连接回收时间(秒)
-    POOL_USE_LIFO: bool = True  # 是否使用LIFO连接池
-    AUTOCOMMIT: bool = False  # 是否自动提交
-    AUTOFETCH: bool = False  # 是否自动刷新
-    EXPIRE_ON_COMMIT: bool = False  # 是否在提交时过期
-    DATABASE_TYPE: str = "sqlite"
-    DATABASE_NAME: str = "fastcloud"
-
-    # ================================================= #
-    # ******************** 验证码配置 ******************* #
-    # ================================================= #
-    CAPTCHA_ENABLE: bool = True  # 是否启用验证码
-    CAPTCHA_EXPIRE_SECONDS: int = 60 * 1  # 验证码过期时间(秒) 1分钟
-    CAPTCHA_FONT_SIZE: int = 32  # 字体大小
-    CAPTCHA_FONT_PATH: str = "static/assets/font/Arial.ttf"  # 字体路径
-
-    # ================================================= #
-    # ******************* 外部 HTTP（httpx）******************* #
-    # ================================================= #
-    HTTPX_DEFAULT_TIMEOUT: float = 10.0  # 对外请求默认超时（秒），见 app/common/httpx_defaults.py
-
-    # ================================================= #
-    # ********************* 日志配置 ******************* #
-    # ================================================= #
-    # 是否额外写入 JSON Lines（loguru ``serialize=True``，与控制台/info.log 同源，便于日志平台采集）
-    LOG_JSON_FILE_ENABLE: bool = False
-    LOG_JSON_FILE_NAME: str = "app.jsonl"  # 相对 LOG_DIR
-    LOG_JSON_RETENTION_DAYS: int = 7  # JSON 文件保留天数（通常比文本日志短）
-
-    OPERATION_LOG_RECORD: bool = True  # 是否记录操作日志
-    IGNORE_OPERATION_FUNCTION: list[str] = ["get_captcha_for_login"]  # 忽略记录的函数
-    OPERATION_RECORD_METHOD: list[str] = [
-        "POST",
-        "PUT",
-        "PATCH",
-        "DELETE",
-        "HEAD",
-        "OPTIONS",
-    ]  # 需要记录的请求方法
-
-    # ================================================= #
-    # ******************* Gzip压缩配置 ******************* #
-    # ================================================= #
-    GZIP_ENABLE: bool = True  # 是否启用Gzip
-    GZIP_MIN_SIZE: int = 1000  # 最小压缩大小(字节)
-    GZIP_COMPRESS_LEVEL: int = 9  # 压缩级别(1-9)
-
-    # ================================================= #
-    # ***************** 静态文件配置 ***************** #
-    # ================================================= #
-    STATIC_ENABLE: bool = True  # 是否启用静态文件
-    STATIC_URL: str = "/static"  # 访问路由
-    STATIC_DIR: str = "static"  # 目录名
-    STATIC_ROOT: Path = BASE_DIR.joinpath(STATIC_DIR)  # 绝对路径
-
-    # ================================================= #
-    # ***************** 动态文件配置 ***************** #
-    # ================================================= #
-    UPLOAD_FILE_PATH: Path = Path("static/upload")  # 上传目录
-    UPLOAD_MACHINE: str = "A"  # 上传机器标识
-    ALLOWED_EXTENSIONS: list[str] = [  # 允许的文件类型
-        ".gif",
-        ".jpg",
-        ".jpeg",
-        ".png",
-        ".ico",
-        ".svg",
-        ".xls",
-        ".xlsx",
     ]
-    MAX_FILE_SIZE: int = 10 * 1024 * 1024  # 最大文件大小(10MB)
 
-    # ================================================= #
-    # ******************* 重构配置 ******************* #
-    # ================================================= #
+    # 上传
+    STATIC_URL: str = "/static"
+    UPLOAD_FILE_PATH: Path = Path("static/upload")
+    UPLOAD_MACHINE: str = "A"
+    ALLOWED_EXTENSIONS: list[str] = [
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "bmp",
+        "webp",
+        "svg",
+        "mp3",
+        "mp4",
+        "avi",
+        "mov",
+        "wmv",
+        "flv",
+        "mkv",
+        "doc",
+        "docx",
+        "xls",
+        "xlsx",
+        "ppt",
+        "pptx",
+        "pdf",
+        "txt",
+        "md",
+        "csv",
+        "zip",
+        "rar",
+        "7z",
+    ]
+    MAX_FILE_SIZE: int = 10 * 1024 * 1024
+    MAX_REQUEST_BODY_SIZE: int = 25 * 1024 * 1024
+    MAX_FORM_FIELDS: int = 200
+    MAX_FORM_FILES: int = 20
+    MAX_FORM_PART_SIZE: int = 5 * 1024 * 1024
+
+    # 文档静态资源
+    SWAGGER_CSS_URL: str = "static/swagger/swagger-ui/swagger-ui.css"
+    SWAGGER_JS_URL: str = "static/swagger/swagger-ui/swagger-ui-bundle.js"
+    REDOC_JS_URL: str = "static/swagger/redoc/bundles/redoc.standalone.js"
+    FAVICON_URL: str = "static/image/favicon.ico"
+
+    @model_validator(mode="after")
+    def _merge_localhost_hosts(self) -> "Settings":
+        if self.ALLOW_LOCALHOST_HOSTS:
+            for host in self.LOCALHOST_HOSTS:
+                if host not in self.ALLOWED_HOSTS:
+                    self.ALLOWED_HOSTS.append(host)
+        return self
+
+    @property
+    def ALLOW_ORIGINS(self) -> list[str]:
+        if self.ENVIRONMENT != EnvironmentEnum.PROD:
+            return ["*"]
+        origins = [origin.strip() for origin in (self.PROD_CORS_ORIGINS or "").split(",") if origin.strip()]
+        origins = [origin for origin in origins if origin != "*"]
+        if not origins and self.CORS_STRICT_STARTUP:
+            raise RuntimeError("生产环境必须显式配置 PROD_CORS_ORIGINS")
+        return origins
+
     @property
     def MIDDLEWARE_LIST(self) -> list[str | None]:
-        """
-        根据开关组装的中间件类路径列表（未启用的项为 None）。
-
-        返回:
-        - list[str | None]: 中间件 import 路径或 None。
-        """
-        # 中间件列表（注册时逆序叠加：下列第一项在列表中最前，最终位于最外层，优先生效）
-        MIDDLEWARES: list[str | None] = [
-            "app.core.middlewares.CustomCORSMiddleware" if self.CORS_ORIGIN_ENABLE else None,
-            "app.core.middlewares.RequestLogMiddleware" if self.OPERATION_LOG_RECORD else None,
-            "app.core.middlewares.CustomGZipMiddleware" if self.GZIP_ENABLE else None,
+        return [
+            "app.core.middlewares.CustomHTTPSRedirectMiddleware" if self.ENVIRONMENT == EnvironmentEnum.PROD and self.HTTPS_REDIRECT_ENABLED else None,
+            "app.core.middlewares.CustomTrustedHostMiddleware" if self.ENVIRONMENT == EnvironmentEnum.PROD and self.TRUSTED_HOST_ENABLED else None,
+            "app.core.middlewares.CustomCORSMiddleware",
+            "app.core.middlewares.CustomGZipMiddleware",
+            "app.core.middlewares.CorrelationIdMiddleware",
         ]
-        return MIDDLEWARES
+
+    def _sqlite_path(self) -> Path:
+        path = Path(self.DATABASE_NAME)
+        if not path.is_absolute():
+            path = BASE_DIR / path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
 
     @property
     def ASYNC_DB_URI(self) -> str:
-        """
-        异步 SQLAlchemy 数据库 URL。
-
-        返回:
-        - str: 异步驱动连接串。
-
-        异常:
-        - ValueError: 数据库类型不支持时抛出。
-        """
-        db_connect = f"sqlite+aiosqlite:///{self.DATABASE_NAME}.db"
-        return db_connect
-
-    @property
-    def DB_URI(self) -> str:
-        """
-        同步 SQLAlchemy 数据库 URL。
-
-        返回:
-        - str: 同步驱动连接串。
-
-        异常:
-        - ValueError: 数据库类型不支持时抛出。
-        """
-        db_connect = f"sqlite:///{self.DATABASE_NAME}.db"
-        return db_connect
+        return f"sqlite+aiosqlite:///{self._sqlite_path()}"
 
     @property
     def FASTAPI_CONFIG(self) -> dict[str, Any]:
-        """
-        创建 FastAPI 应用实例时使用的关键字参数子集。
-
-        返回:
-        - dict[str, Any]: debug、title、responses 等配置。
-        """
         return {
             "debug": self.DEBUG,
             "title": self.TITLE,
             "version": self.VERSION,
             "description": self.DESCRIPTION,
             "summary": self.SUMMARY,
-            "docs_url": self.DOCS_URL,
-            "redoc_url": self.REDOC_URL,
-            "root_path": self.ROOT_PATH,
+            "docs_url": None,
+            "redoc_url": None,
+            "max_body_size": self.MAX_REQUEST_BODY_SIZE,
+            "form_limits": {
+                "max_fields": self.MAX_FORM_FIELDS,
+                "max_files": self.MAX_FORM_FILES,
+                "max_part_size": self.MAX_FORM_PART_SIZE,
+            },
             "responses": {
                 200: {"description": "成功"},
                 400: {"description": "请求参数错误"},
@@ -229,13 +236,7 @@ class Settings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """
-    获取全局 Settings 单例（lru_cache 缓存）。
-
-    返回:
-    - Settings: 配置实例。
-    """
-    return Settings()
+    return Settings(_env_file=ENV_DIR / f".env.{os.getenv('ENVIRONMENT', 'dev')}")  # pyright: ignore[reportCallIssue]
 
 
 settings = get_settings()

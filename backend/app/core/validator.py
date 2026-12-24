@@ -1,18 +1,35 @@
 import re
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo
 
 from pydantic import AfterValidator, PlainSerializer, WithJsonSchema
 
-from app.common.constant import DATE_DISPLAY_FMT, DATETIME_DISPLAY_FMT, RET, TIME_DISPLAY_FMT
+from app.common.constant import DATE_DISPLAY_FMT, DATETIME_DISPLAY_FMT, TIME_DISPLAY_FMT
+from app.common.enums import RET
+from app.config.setting import settings
 from app.core.exceptions import CustomException
+from app.core.logger import logger
+from app.utils.password_util import PwdUtil
+
 
 # 自定义日期时间字符串类型
+def to_local_datetime(value: datetime | None) -> datetime | None:
+    """把数据库中的 UTC/naive 时间转为对外展示时区。"""
+    if not isinstance(value, datetime):
+        return value
+    dt = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    try:
+        return dt.astimezone(ZoneInfo(settings.TIMEZONE))
+    except Exception:
+        return dt
+
+
 DateTimeStr = Annotated[
     datetime,
     AfterValidator(lambda x: datetime_validator(x)),
     PlainSerializer(
-        lambda x: x.strftime(DATETIME_DISPLAY_FMT) if isinstance(x, datetime) else str(x),
+        lambda x: (to_local_datetime(x).strftime(DATETIME_DISPLAY_FMT) if isinstance(x, datetime) and to_local_datetime(x) is not None else str(x)),
         return_type=str,
         when_used="json",
     ),
@@ -61,8 +78,7 @@ Email = Annotated[
 
 
 def datetime_validator(value: str | datetime) -> datetime:
-    """
-    日期格式验证器。
+    """日期格式验证器。
 
     参数:
     - value (str | datetime): 日期值。
@@ -78,13 +94,15 @@ def datetime_validator(value: str | datetime) -> datetime:
             return datetime.strptime(value, DATETIME_DISPLAY_FMT)
         if isinstance(value, datetime):
             return value
-    except Exception:
-        raise CustomException(code=RET.ERROR.code, msg="无效的日期格式")
+    except CustomException:
+        raise
+    except Exception as e:
+        logger.exception("日期时间格式校验失败")
+        raise CustomException(code=RET.ERROR.code, msg="无效的日期格式") from e
 
 
 def date_validator(value: str | date) -> date:
-    """
-    日期格式验证器。
+    """日期格式验证器。
 
     参数:
     - value (str | date): 日期值。
@@ -100,13 +118,15 @@ def date_validator(value: str | date) -> date:
             return datetime.strptime(value, DATE_DISPLAY_FMT).date()
         if isinstance(value, date):
             return value
-    except Exception:
-        raise CustomException(code=RET.ERROR.code, msg="无效的日期格式")
+    except CustomException:
+        raise
+    except Exception as e:
+        logger.exception("日期格式校验失败")
+        raise CustomException(code=RET.ERROR.code, msg="无效的日期格式") from e
 
 
 def time_validator(value: str | time) -> time:
-    """
-    时间格式验证器。
+    """时间格式验证器。
 
     参数:
     - value (str | time): 时间值。
@@ -122,13 +142,15 @@ def time_validator(value: str | time) -> time:
             return datetime.strptime(value, TIME_DISPLAY_FMT).time()
         if isinstance(value, time):
             return value
-    except Exception:
-        raise CustomException(code=RET.ERROR.code, msg="无效的时间格式")
+    except CustomException:
+        raise
+    except Exception as e:
+        logger.exception("时间格式校验失败")
+        raise CustomException(code=RET.ERROR.code, msg="无效的时间格式") from e
 
 
 def email_validator(value: str) -> str:
-    """
-    邮箱地址验证器。
+    """邮箱地址验证器。
 
     参数:
     - value (str): 邮箱地址。
@@ -150,9 +172,43 @@ def email_validator(value: str) -> str:
     return value
 
 
-def mobile_validator(value: str | None) -> str | None:
+def password_validator(
+    value: str | None,
+    *,
+    check_strength: bool = True,
+    label: str = "密码",
+) -> str | None:
+    """口令验证器：长度区间 + 复杂度。
+
+    参数:
+    - value (str | None): 口令；``None`` 表示「本次不设置/不修改」，直接放行。
+    - check_strength (bool): 是否校验复杂度。改密时的「旧密码」只校验长度——
+      否则历史弱口令用户会被永远锁在系统里，无法主动换掉弱口令。
+    - label (str): 报错文案中的字段名。
+
+    返回:
+    - str | None: 校验通过的口令原值。
+
+    异常:
+    - ValueError: 空串、长度越界或复杂度不足（由 pydantic 转成 422 提示给用户）。
     """
-    手机号验证器。
+    if value is None:
+        return None
+    if not value.strip():
+        raise ValueError(f"{label}不能为空")
+    if len(value) < settings.PASSWORD_MIN_LENGTH:
+        raise ValueError(f"{label}长度不能少于 {settings.PASSWORD_MIN_LENGTH} 位")
+    if len(value) > settings.PASSWORD_MAX_LENGTH:
+        raise ValueError(f"{label}长度不能超过 {settings.PASSWORD_MAX_LENGTH} 位")
+    if check_strength:
+        error = PwdUtil.check_password_strength(value)
+        if error:
+            raise ValueError(error)
+    return value
+
+
+def mobile_validator(value: str | None) -> str | None:
+    """手机号验证器。
 
     参数:
     - value (str | None): 手机号。
@@ -178,8 +234,7 @@ def mobile_validator(value: str | None) -> str | None:
 
 
 def validate_required_code(value: str | None) -> str:
-    """
-    必填编码校验：字母开头，总长 2–16，仅含字母/数字/下划线。
+    """必填编码校验：字母开头，总长 2–64，仅含字母/数字/下划线。
 
     参数:
     - value (str | None): 编码。
@@ -193,14 +248,15 @@ def validate_required_code(value: str | None) -> str:
     if value is None or not str(value).strip():
         raise ValueError("编码不能为空")
     v = value.strip()
-    if not re.match(r"^[A-Za-z][A-Za-z0-9_]{1,15}$", v):
-        raise ValueError("编码需字母开头，允许字母/数字/下划线，长度2-16")
+    if len(v) < 2 or len(v) > 64:
+        raise ValueError("编码长度需在 2-64 个字符之间")
+    if not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", v):
+        raise ValueError("编码需以字母开头，仅允许字母、数字、下划线")
     return v
 
 
 def code_validator(value: str | None) -> str | None:
-    """
-    可选编码验证器（为空则跳过）。
+    """可选编码验证器（为空则跳过）。
 
     参数:
     - value (str | None): 编码。
@@ -225,8 +281,7 @@ def code_validator(value: str | None) -> str | None:
 
 
 def menu_request_validator(data: Any) -> Any:
-    """
-    菜单请求数据验证器。
+    """菜单请求数据验证器。
 
     参数:
     - data (Any): 请求数据。
@@ -257,12 +312,18 @@ def menu_request_validator(data: Any) -> Any:
     if data.type == 2 and not data.component_path:
         raise CustomException(code=RET.ERROR.code, msg="组件路径不能为空")
 
+    if data.type == 4 and not getattr(data, "link", None):
+        raise CustomException(code=RET.ERROR.code, msg="外链类型必须填写链接地址")
+
+    c = getattr(data, "client", None) or "pc"
+    if c not in ("pc", "app"):
+        raise CustomException(code=RET.ERROR.code, msg="终端 client 仅允许 pc 或 app")
+
     return data
 
 
 def role_permission_request_validator(data: Any) -> Any:
-    """
-    角色权限设置数据验证器。
+    """角色权限设置数据验证器。
 
     参数:
     - data (Any): 请求数据。
@@ -273,12 +334,12 @@ def role_permission_request_validator(data: Any) -> Any:
     异常:
     - CustomException: 请求数据无效时抛出。
     """
+    # 与 RoleModel.data_scope / Permission 常量保持一致：1=本人，2=本部门及以下，3=全部，4=自定义部门及子部门。
     data_scopes = {
         1: "仅本人数据权限",
-        2: "本部门数据权限",
-        3: "本部门及以下数据权限",
-        4: "全部数据权限",
-        5: "自定义数据权限",
+        2: "本部门及以下数据权限",
+        3: "全部数据权限",
+        4: "自定义部门及子部门数据权限",
     }
 
     if data.data_scope not in data_scopes:
@@ -286,6 +347,9 @@ def role_permission_request_validator(data: Any) -> Any:
             code=RET.ERROR.code,
             msg=f"数据权限范围必须为: {','.join(map(str, data_scopes.keys()))}",
         )
+
+    if data.data_scope == 4 and not getattr(data, "dept_ids", []):
+        raise CustomException(code=RET.ERROR.code, msg="自定义数据权限必须选择部门")
 
     if not data.role_ids:
         raise CustomException(code=RET.ERROR.code, msg="角色不能为空")

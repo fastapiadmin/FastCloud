@@ -1,0 +1,690 @@
+// 处理移动端组件兼容性
+@media screen and (width <= 640px) {
+  * {
+    cursor: default !important;
+  }
+}
+
+// 背景滤镜
+*,
+::before,
+::after {
+  --tw-backdrop-blur: ;
+  --tw-backdrop-brightness: ;
+  --tw-backdrop-contrast: ;
+  --tw-backdrop-grayscale: ;
+  --tw-backdrop-hue-rotate: ;
+  --tw-backdrop-invert: ;
+  --tw-backdrop-opacity: ;
+  --tw-backdrop-saturate: ;
+  --tw-backdrop-sepia: ;
+}
+
+// 色弱模式（用户偏好开关，通过 useSettingsHandlers.ts 动态加到 <html> 上）
+.color-weak {
+  -webkit-filter: invert(80%);
+  filter: invert(80%);
+}
+
+#noop {
+  display: none;
+}
+
+// 语言切换选中样式
+.langDropDownStyle {
+  // 选中项背景颜色
+  .is-selected {
+    background-color: var(--fa-el-active-color) !important;
+  }
+
+  // 语言切换按钮菜单样式优化
+  .lang-btn-item {
+    .el-dropdown-menu__item {
+      padding-right: 6px;
+      padding-left: 13px;
+      margin-bottom: 3px;
+    }
+
+    &:last-child {
+      .el-dropdown-menu__item {
+        margin-bottom: 0;
+      }
+    }
+
+    .menu-txt {
+      display: block;
+      min-width: 60px;
+    }
+
+    i {
+      margin-left: 10px;
+      font-size: 10px;
+    }
+  }
+}
+
+// 元素全屏
+.el-full-screen {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2300;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100vw !important;
+  height: 100% !important;
+  padding: 15px;
+  margin-top: 0;
+  background-color: var(--default-box-color);
+}
+
+// 表格卡片：表格区独立滚动模式（flex 链路撑满父级视口，内部 overflow）
+.fa-table-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-top: var(--fa-space-4, 16px);
+  border-radius: var(--fa-radius-md, 12px) !important;
+
+  .el-card__body {
+    display: flex;
+    // flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+
+    /** 工具栏区不参与压缩，表格区 FaTable 使用 flex:1 占满剩余高度 */
+    #fa-table-header {
+      flex-shrink: 0;
+    }
+  }
+}
+
+// 使 ElTabs 在 flex 容器中撑满高度（配合 fa-full-height 使用）
+// 用法：<ElTabs class="fa-tabs-fill">
+.fa-tabs-fill {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  > .el-tabs__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  > .el-tabs__content > .el-tab-pane {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+// 容器全高：沿布局 flex 链填满 `#app-content` 内剩余高度。
+// H5 端 #app-main 已用 100dvh 有明确高度，flex 链路同样能撑满，无需单独兼容
+.fa-full-height {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  @media (width <= 640px) {
+    height: auto;
+  }
+}
+
+// 徽章样式
+.fa-badge {
+  position: absolute;
+  top: 0;
+  right: 20px;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  margin: auto;
+  background: #ff3860;
+  border-radius: 50%;
+  animation: breathe 1.5s ease-in-out infinite;
+
+  &.fa-badge-horizontal {
+    right: 0;
+  }
+
+  &.fa-badge-mixed {
+    right: 0;
+  }
+
+  &.fa-badge-dual {
+    top: 5px;
+    right: 5px;
+    bottom: auto;
+  }
+}
+
+// 文字徽章样式
+.fa-text-badge {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  bottom: 0;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  margin: auto;
+  font-size: 10px;
+  line-height: 17px;
+  color: #fff;
+  text-align: center;
+  background: #fd4e4e;
+  border-radius: var(--fa-radius-xs, 6px);
+}
+
+@keyframes breathe {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+}
+
+// 修复老机型 loading 定位问题
+.fa-loading-fix {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100vw !important;
+  height: 100vh !important;
+}
+
+.fa-loading-fix .el-loading-spinner {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+}
+
+// 表格按钮悬浮效果
+.hover-btn {
+  transition:
+    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:hover {
+    color: var(--el-color-primary) !important;
+    background-color: var(--el-fill-color-light) !important;
+  }
+
+  &:active {
+    background-color: var(--el-fill-color) !important;
+  }
+}
+
+// 去除移动端点击背景色
+@media screen and (width <= 1180px) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+// ── 全局空状态样式（Element Plus ElEmpty）──
+.fa-empty-state {
+  padding: 32px 20px;
+  color: var(--fa-gray-500);
+
+  .fa-empty-state__title {
+    font-size: 13px;
+    color: var(--fa-gray-500);
+  }
+
+  .fa-empty-state__desc {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--fa-gray-400);
+  }
+
+  .fa-empty-state__actions {
+    margin-top: 12px;
+  }
+
+  &.fa-empty-state--compact {
+    padding: 12px;
+
+    .fa-empty-state__desc {
+      margin-top: 4px;
+    }
+
+    .fa-empty-state__actions {
+      margin-top: 8px;
+    }
+  }
+}
+
+// ── 全局加载骨架基础样式 ──
+.fa-skeleton-pulse {
+  animation: fa-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes fa-skeleton-pulse {
+  0% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+// ── 错误重试样式 ──
+.fa-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  padding: 40px 20px;
+  text-align: center;
+
+  .fa-error-state__icon {
+    margin-bottom: 16px;
+    font-size: 48px;
+    opacity: 0.4;
+  }
+
+  .fa-error-state__title {
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--fa-gray-700);
+  }
+
+  .fa-error-state__desc {
+    margin-bottom: 20px;
+    font-size: 13px;
+    color: var(--fa-gray-500);
+  }
+
+  .fa-error-state__action {
+    .el-button {
+      min-width: 100px;
+    }
+  }
+}
+
+// ── 通用页面内容间距 ──
+.page-container {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  @media (width <= 640px) {
+    gap: 12px;
+  }
+}
+
+// ── 表单内间距一致性 ──
+.form-section {
+  margin-bottom: 24px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.form-section__title {
+  padding-bottom: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fa-gray-800);
+  border-bottom: 1px solid var(--fa-gray-200);
+}
+
+// ── 统计卡片悬浮效果 ──
+.stat-card-hover {
+  transition:
+    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:hover {
+    box-shadow:
+      0 8px 24px rgb(0 0 0 / 6%),
+      0 2px 8px rgb(0 0 0 / 3%);
+    transform: translateY(-2px);
+  }
+}
+
+// 数字/日期等宽，避免表格里数字跳动
+.el-table .cell,
+.el-pagination,
+.el-descriptions__content,
+.el-statistic__number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 工作区内容区：表格卡片不再叠一层“卡中卡” */
+.fa-workbench__main .el-card.fa-table-card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* 工作区需要独立卡片表面时恢复表格卡片壳层 */
+.fa-workbench__main--card-surface .el-card.fa-table-card {
+  background: var(--default-box-color);
+  border: 1px solid var(--fa-card-border);
+  box-shadow: none;
+}
+
+/* 防止 1px 级横向溢出在视口底部生成浏览器横向滚动条 */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* 移动端卡片操作区：按钮右对齐、可换行，避免长按钮行溢出卡片 */
+.mobile-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  justify-content: flex-end;
+  margin-top: 16px;
+
+  .el-button {
+    flex: 0 0 auto;
+    margin-left: 0 !important;
+    font-size: 13px;
+  }
+}
+
+/* 移动端表格工具栏：按自然宽度换行，避免按钮被裁切 */
+@media (width <= 800px) {
+  .data-table__toolbar--left {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    width: 100%;
+  }
+
+  .data-table__toolbar--left .el-space {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .data-table__toolbar--left .el-button {
+    flex: 0 0 auto;
+    width: auto;
+    margin-left: 0 !important;
+  }
+}
+
+/* 平板宽度：卡片列表改为两列，避免单列过宽 */
+@media (width >= 800px) and (width <= 1200px) {
+  .mobile-card-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .mobile-card-list > .el-pagination,
+  .mobile-card-list > .py-12 {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── 统一页面滚动：页面固定高度，头部固定，内容区独立滚动 ── */
+.fa-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.fa-page__body {
+  flex: 1;
+  min-height: 0;
+  overflow: clip auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* 表单密度工具类：业务页面通过 class 使用，不直接覆盖 FormItem 内部结构 */
+.fa-form-dense {
+  .el-form-item {
+    margin-bottom: 16px;
+  }
+
+  .el-form-item__content {
+    max-width: 100%;
+  }
+
+  .el-form-item__label {
+    white-space: nowrap;
+  }
+}
+
+/* 按钮组：由容器控制间距，移除 Element Plus 的默认相邻 margin */
+.fa-button-flat {
+  .el-button + .el-button {
+    margin-left: 0;
+  }
+}
+
+/* 表单内部宽度约束：业务页面用 class 启用，不直接 :deep 表单内部 */
+.fa-form-fit {
+  .el-col,
+  .el-form-item__content {
+    min-width: 0;
+  }
+
+  .el-input-group {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Collapse 密度：业务页面用 class 启用 */
+.fa-collapse-dense {
+  .el-collapse-item__header {
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--el-fill-color-light);
+  }
+
+  .el-collapse-item__wrap {
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .el-collapse-item__content {
+    padding: 10px 12px 12px;
+  }
+}
+
+/* 表格单元格不换行：业务页面用 class 启用 */
+.fa-table-nowrap-cells {
+  .el-table__cell .cell {
+    white-space: nowrap;
+  }
+}
+
+/* 移动端表格紧凑字号：业务页面用 class 启用 */
+@media (width <= 768px) {
+  .fa-table-mobile-compact {
+    .fa-table__mobile-cards {
+      font-size: 13px;
+    }
+
+    .fa-table__mobile-cards .text-sm {
+      font-size: 13px;
+    }
+
+    .fa-table__mobile-cards .text-xs {
+      font-size: 11px;
+    }
+
+    .el-pagination {
+      font-size: 12px;
+    }
+  }
+}
+
+/* 紧凑输入框：侧栏搜索等场景，由 class 启用 */
+.fa-input-compact {
+  .el-input__wrapper {
+    border-radius: var(--fa-radius-sm);
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .el-input__wrapper:hover,
+  .el-input__wrapper.is-focus {
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+  }
+
+  .el-input__inner {
+    font-size: 13px;
+  }
+}
+
+/* 上传组件内联布局：由 class 启用 */
+.fa-upload-inline {
+  .el-upload {
+    display: inline-flex;
+  }
+}
+
+/* 紧凑按钮组：由 class 启用 */
+.fa-button-tight {
+  .el-button {
+    padding: 0;
+    margin-left: 0;
+    font-size: 10px;
+  }
+}
+
+/* 原生 ElTable 空态高度：由 class 启用 */
+.fa-table-empty-compact {
+  .el-table__empty-block {
+    min-height: 96px;
+  }
+}
+
+/* Collapse 内容区底部留白：由 class 启用 */
+.fa-collapse-content-loose {
+  .el-collapse-item__content {
+    padding-bottom: 16px;
+  }
+}
+
+/* Tabs 填满父容器：由 class 启用 */
+.fa-tabs-fill {
+  display: flex;
+  flex-direction: column;
+
+  .el-tabs__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .el-tab-pane {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+/* VueJsonPretty 统一排版：由 class 启用 */
+.fa-json-tree {
+  padding: 10px;
+  font-family: var(--fa-font-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--fa-text-2);
+
+  .vjs-tree__content {
+    font-family: var(--fa-font-mono);
+  }
+}
+
+/* FaCardGrid 统一卡壳：通过 ElCard header/body/footer class 注入，避免 :deep */
+.fa-card__header {
+  min-height: 52px;
+  padding: 12px 16px;
+}
+
+.fa-card__body {
+  flex: 1;
+  padding: 14px 16px;
+}
+
+.fa-card__footer {
+  min-height: 48px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+/* 定时任务卡片：紧凑壳层，便于一屏展示两行 */
+.cronjob-card {
+  .fa-card__header {
+    min-height: 44px;
+    padding: 9px 14px;
+  }
+
+  .fa-card__body {
+    padding: 10px 14px;
+  }
+
+  .fa-card__footer {
+    min-height: 38px;
+    padding: 6px 14px;
+  }
+}
+
+/* 文档/说明页分隔线紧凑间距；用组合选择器覆盖 EP 默认 margin，不用 !important */
+.el-divider.fa-divider-tight {
+  margin: 12px 0;
+}

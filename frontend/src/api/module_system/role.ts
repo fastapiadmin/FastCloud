@@ -1,10 +1,10 @@
-import request from "@/utils/request";
+import { request } from "@utils";
 
 const API_PATH = "/system/role";
 
 const RoleAPI = {
   listRole(query?: TablePageQuery) {
-    return request<ApiResponse<PageResult<RoleTable[]>>>({
+    return request<ApiResponse<PageResult<RoleTable>>>({
       url: `${API_PATH}/list`,
       method: "get",
       params: query,
@@ -44,7 +44,7 @@ const RoleAPI = {
 
   batchRole(body: BatchType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/available/setting`,
+      url: `${API_PATH}/status/batch`,
       method: "patch",
       data: body,
     });
@@ -52,59 +52,64 @@ const RoleAPI = {
 
   setPermission(body: permissionDataType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/permission/setting`,
-      method: "patch",
+      url: `${API_PATH}/permission`,
+      method: "put",
       data: body,
     });
   },
 
-  exportRole(body: TablePageQuery) {
+  exportRole(query: TablePageQuery) {
     return request<Blob>({
       url: `${API_PATH}/export`,
       method: "post",
-      data: body,
+      data: query,
       responseType: "blob",
+    });
+  },
+
+  getRoleOptions() {
+    return request<ApiResponse<OptionType[]>>({
+      url: `${API_PATH}/options`,
+      method: "get",
     });
   },
 };
 
 export default RoleAPI;
 
-export interface TablePageQuery extends PageQuery {
+export interface TablePageQuery extends PageQuery, UserByQueryParams {
   name?: string;
-  status?: string;
-  created_time?: string[];
-  updated_time?: string[];
+  code?: string;
+  status?: number;
 }
 
 export interface RoleTable extends BaseType {
-  id: number;
   name: string;
   order?: number;
   code: string;
   data_scope?: number;
+  data_scope_depts?: number[];
+  column_permissions?: Record<string, string[]>;
   menus?: permissionMenuType[];
-  depts?: permissionDeptType[];
+  status?: number;
+  description?: string;
 }
 
 export interface RoleForm extends BaseFormType {
   name?: string;
   order?: number;
   code: string;
+  data_scope?: number;
+  status?: number;
+  description?: string;
 }
 
 export interface permissionDataType {
   data_scope: number;
+  dept_ids?: number[];
   role_ids: RoleTable["id"][];
   menu_ids: permissionMenuType["id"][];
-  dept_ids: permissionDeptType["id"][];
-}
-
-export interface permissionDeptType {
-  id: number;
-  name: string;
-  parent_id: number;
-  children: permissionDeptType[];
+  column_permissions?: Record<string, string[]>;
 }
 
 export interface permissionMenuType {
@@ -113,7 +118,8 @@ export interface permissionMenuType {
   type: number;
   permission: string;
   parent_id?: number;
-  status: string;
+  route_path?: string;
+  status: number;
   description?: string;
   children?: permissionMenuType[];
 }

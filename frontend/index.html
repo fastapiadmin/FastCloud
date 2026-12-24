@@ -1,93 +1,119 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
+    <title>%VITE_APP_TITLE%</title>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Vue3 + Vite + TypeScript + Element-Plus 的后台管理模板 " />
+    <meta name="description" content="Vue3 + Vite + TypeScript + Element-Plus 的后台管理模板" />
     <meta
       name="keywords"
       content="vue,element-plus,typescript,vue-element-admin,vue3-element-admin"
     />
-    <title>%VITE_APP_TITLE%</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg?v=3" />
+    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=3" />
+
+    <style>
+      /* 防止 Vue 加载前出现白屏：背景色与主题初始 class 同步 */
+      html {
+        background-color: #fafbfc;
+      }
+
+      html.dark {
+        background-color: #070707;
+      }
+    </style>
+
+    <script>
+      /**
+       * 在 Vue 挂载前同步主题 class。
+       *
+       * Vue 初始化后 useTheme 会接管主题管理，
+       * 但在此之前若用户之前选择了暗色主题，html 缺少 "dark" class 会导致闪烁。
+       * 此处直接从 localStorage 读取主题偏好并提前设置 class。
+       *
+       * key "sys-theme" 须与 StorageConfig.THEME_KEY 保持一致。
+       */
+      (function () {
+        try {
+          if (typeof Storage === "undefined" || !window.localStorage) {
+            return;
+          }
+
+          const themeType = localStorage.getItem("sys-theme");
+          if (themeType === "dark") {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {
+          console.warn("Failed to apply initial theme:", e);
+        }
+      })();
+    </script>
   </head>
 
   <body>
     <div id="app">
-      <div class="loading-container">
-        <div class="loading-spinner">
-          <div class="loading-bar"></div>
-          <div class="loading-bar"></div>
-          <div class="loading-bar"></div>
+      <div class="app-boot-loading" role="status" aria-label="页面加载中">
+        <div class="app-boot-loading__bars">
+          <span></span>
+          <span></span>
+          <span></span>
         </div>
       </div>
     </div>
+    <script type="module" src="/src/main.ts"></script>
+
+    <style>
+      /* 首屏 loading：Vue 挂载后会被替换掉，避免刷新时短暂白屏 */
+      .app-boot-loading {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fafbfc;
+      }
+
+      html.dark .app-boot-loading {
+        background: #070707;
+      }
+
+      .app-boot-loading__bars {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        justify-content: center;
+        height: 40px;
+      }
+
+      .app-boot-loading__bars span {
+        width: 4px;
+        height: 24px;
+        background: #498cff;
+        border-radius: 2px;
+        animation: app-boot-loading-bar 1.2s ease-in-out infinite;
+      }
+
+      .app-boot-loading__bars span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+
+      .app-boot-loading__bars span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+
+      @keyframes app-boot-loading-bar {
+        0%,
+        100% {
+          opacity: 0.3;
+          transform: scaleY(0.5);
+        }
+
+        50% {
+          opacity: 1;
+          transform: scaleY(1.2);
+        }
+      }
+    </style>
   </body>
-  <script type="module" src="/src/main.ts"></script>
-
-  <style>
-    html,
-    body,
-    #app {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 100%;
-    }
-
-    .loading-container {
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .loading-spinner {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      justify-content: center;
-      height: 40px;
-    }
-
-    .loading-bar {
-      width: 4px;
-      height: 24px;
-      background-color: #498cff;
-      border-radius: 2px;
-      animation: loading-animation 1.2s ease-in-out infinite;
-    }
-
-    .loading-bar:nth-child(1) {
-      animation-delay: 0s;
-    }
-
-    .loading-bar:nth-child(2) {
-      animation-delay: 0.2s;
-    }
-
-    .loading-bar:nth-child(3) {
-      animation-delay: 0.4s;
-    }
-
-    @keyframes loading-animation {
-      0% {
-        opacity: 0.3;
-        transform: scaleY(0.5);
-      }
-
-      50% {
-        opacity: 1;
-        transform: scaleY(1.2);
-      }
-
-      100% {
-        opacity: 0.3;
-        transform: scaleY(0.5);
-      }
-    }
-  </style>
 </html>

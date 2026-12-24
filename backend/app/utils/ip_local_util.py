@@ -1,132 +1,164 @@
-import re
+import hashlib
+import ipaddress
 
-import httpx
+import ip2region.searcher as xdb
+import ip2region.util as xdb_util
+from starlette.requests import Request
 
+from app.config.path_conf import IP2REGION_XDB_V4
 from app.config.setting import settings
-from app.core.logger import log
+from app.core.logger import logger
+
+# 归属地降级返回文案（登录日志/会话共用）
+LOCATION_INTRANET = "内网IP"
+LOCATION_DISABLED = "未解析(已关闭归属地查询)"
+LOCATION_UNKNOWN = "未知"
+
+_searcher: xdb.Searcher | None = None
+_searcher_init_failed = False
+
+
+def _is_trusted_proxy(ip: str | None) -> bool:
+    """直连对端是否为可信代理（回环 / 内网地址，如 docker 网络中的 nginx）。"""
+    if not ip:
+        return False
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return addr.is_private or addr.is_loopback
+
+
+def get_client_ip(request: Request) -> str:
+    """提取客户端真实 IP（防代理头伪造）。
+
+    - 直连对端不是可信代理（公网直连后端）：一律使用 TCP 对端地址，忽略代理头；
+    - 直连对端是可信代理（nginx）：优先 X-Real-IP（nginx 用 ``$remote_addr``
+      覆盖写入，客户端无法伪造）；其次按可信跳数从 X-Forwarded-For **右侧**
+      取真实地址——每层代理向右追加一跳，左侧内容客户端可任意伪造。
+    """
+    peer = request.client.host if request.client else ""
+    # TRUSTED_PROXY_HOPS=0 表示前置无代理，任何代理头都不可信
+    if settings.TRUSTED_PROXY_HOPS <= 0 or not _is_trusted_proxy(peer):
+        return peer
+
+    real_ip = request.headers.get("X-Real-IP", "").strip()
+    if real_ip:
+        return real_ip
+
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+    if parts:
+        # 每层代理向右侧追加一个其直连对端地址：hops=1 时最后一跳就是
+        # nginx 看到的真实客户端；hops=2 时倒数第 2 个才是，最后一个是下游代理。
+        # 链长度不足（内部短链请求）时退化为最左值。
+        hops = min(settings.TRUSTED_PROXY_HOPS, len(parts))
+        return parts[-hops]
+    return peer
+
+
+def get_client_fingerprint(request: Request) -> str:
+    """客户端来源指纹（IP + User-Agent 摘要）。
+
+    用于把一次性凭证（如验证码 key）绑定到签发它的来源，避免攻击者批量预取
+    凭证后再投毒给其它请求使用。UA 由客户端可控，因此这里只能提高滥用成本，
+    不能替代真实的人机校验。
+    """
+    ua = request.headers.get("user-agent", "")
+    return hashlib.sha256(f"{get_client_ip(request)}|{ua}".encode()).hexdigest()[:32]
+
+
+def _get_searcher() -> xdb.Searcher | None:
+    """懒加载全局 xdb 查询器（全量内存模式）。
+
+    数据文件缺失或损坏时不阻断应用启动与登录主流程，归属地统一降级为「未知」，
+    告警只打一次避免刷屏。
+    """
+    global _searcher, _searcher_init_failed
+    if _searcher is not None:
+        return _searcher
+    if _searcher_init_failed:
+        return None
+    try:
+        buffer = xdb_util.load_content_from_file(str(IP2REGION_XDB_V4))
+        _searcher = xdb.new_with_buffer(xdb_util.IPv4, buffer)
+        logger.info(f"IP 归属地离线库加载完成: {IP2REGION_XDB_V4}")
+    except Exception:
+        _searcher_init_failed = True
+        logger.warning(f"IP 归属地离线库加载失败，归属地将统一降级为「未知」: {IP2REGION_XDB_V4}", exc_info=True)
+    return _searcher
+
+
+def _format_region(raw: str) -> str:
+    """格式化 xdb 返回的五段文本 ``国家|省|城市|运营商|ISO国家码``。
+
+    - 末段 ISO 国家码仅用于机器识别，展示时丢弃；
+    - 国内地址省略冗余的「中国」前缀，如「中国|广东省|深圳市|电信|CN」→「广东省 深圳市 电信」；
+    - 海外地址保留国家，如「United States|California|0|Google LLC|US」→「United States California Google LLC」；
+    - 「0」为占位段，直接丢弃。
+    """
+    parts = [p.strip() for p in raw.split("|")[:4] if p.strip() and p.strip() != "0"]
+    if not parts:
+        return ""
+    if parts[0] == "中国":
+        parts = parts[1:]
+    return " ".join(parts)
 
 
 class IpLocalUtil:
-    """
-    获取IP归属地工具类
-    """
+    """获取 IP 归属地工具类（ip2region 离线库，同步查询、无外网依赖）。"""
 
     @classmethod
-    def is_valid_ip(cls, ip: str) -> bool:
-        """
-        校验IP格式是否合法。
-
-        参数:
-        - ip (str): IP地址。
-
-        返回:
-        - bool: 是否合法。
-        """
-        ip_pattern = (
-            r"^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$"
-        )
-        return bool(re.match(ip_pattern, ip))
-
-    @classmethod
-    def is_private_ip(cls, ip: str) -> bool:
-        """
-        判断是否为内网IP。
-
-        参数:
-        - ip (str): IP地址。
-
-        返回:
-        - bool: 是否为内网IP。
-        """
-        priv_pattern = r"^(127\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)"
-        return bool(re.match(priv_pattern, ip))
-
-    @classmethod
-    async def resolve_location_for_log(cls, ip: str | None) -> str | None:
-        """
-        登录与操作日志写入 ``login_location`` 时的统一解析入口。
-
-        与 ``settings.DEBUG`` 联动：开发环境下，仅返回占位描述，
-        避免登录 POST 在 ``OperationLogRoute`` 收尾阶段因外网查询变慢。
-
-        参数:
-        - ip (str | None): 客户端 IP，可为空。
-
-        返回:
-        - str | None: 展示用归属地文案；无需解析时可能为 ``None``。
-        """
+    def is_valid_ip(cls, ip: str | None) -> bool:
         if not ip:
-            return None
-        if settings.DEBUG:
-            return (
-                "内网IP"
-                if cls.is_private_ip(ip)
-                else "未解析(已关闭归属地查询)"
-            )
-        return await cls.get_ip_location(ip)
-
-    @classmethod
-    async def get_ip_location(cls, ip: str) -> str | None:
-        """
-        获取IP归属地信息。
-
-        参数:
-        - ip (str): IP地址。
-
-        返回:
-        - str | None: IP归属地信息，失败时返回"未知"或None。
-        """
-        # 校验IP格式
-        if not cls.is_valid_ip(ip):
-            log.error(f"IP格式不合法: {ip}")
-            return "未知"
-
-        # 内网IP直接返回
-        if cls.is_private_ip(ip):
-            return "内网IP"
-
+            return False
         try:
-            # 使用ip-api.com API获取IP归属地信息
-            async with httpx.AsyncClient(timeout=settings.HTTPX_DEFAULT_TIMEOUT) as client:
-                # 尝试使用 ip9.com.cn API
-                url = f"https://ip9.com.cn/get?ip={ip}"
-                response = await cls._make_api_request(client, url)
-                if response and response.json().get("ret") == 200:
-                    result = response.json().get("data", {})
-                    return f"{result.get('country', '')}-{result.get('prov', '')}-{result.get('city', '')}-{result.get('area', '')}-{result.get('isp', '')}"
-
-                # 尝试使用百度 API
-                url = f"https://qifu-api.baidubce.com/ip/geo/v1/district?ip={ip}"
-                response = await cls._make_api_request(client, url)
-                if response and response.json().get("code") == "Success":
-                    data = response.json().get("data", {})
-                    # 修正原代码中的格式错误
-                    return f"{data.get('country', '')}-{data.get('prov', '')}-{data.get('city', '')}-{data.get('district', '')}-{data.get('isp', '')}"
-
-        except Exception as e:
-            log.error(f"获取IP归属地失败: {e}")
-            return "未知"
+            ipaddress.ip_address(ip)
+            return True
+        except ValueError:
+            return False
 
     @classmethod
-    async def _make_api_request(cls, client: httpx.AsyncClient, url: str):
-        """
-        单独的 API 请求方法，包含重试机制。
+    def is_private_ip(cls, ip: str | None) -> bool:
+        """判断是否为非公网地址（内网/回环/链路本地/保留段）。"""
+        if not ip:
+            return False
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError:
+            return False
+        return not addr.is_global
 
-        参数:
-        - client (AsyncClient): httpx 异步客户端。
-        - url (str): 请求 URL。
+    @classmethod
+    async def resolve_location(cls, ip: str | None) -> str | None:
+        """解析 IP 归属地（登录日志/会话统一入口）。
 
-        返回:
-        - Response | None: 响应对象，失败时返回None。
+        - IP 为空或非法 → None（不写归属地）；
+        - 内网/回环/保留地址 → 「内网IP」；
+        - 系统参数关闭归属地查询 → 「未解析(已关闭归属地查询)」；
+        - 其余公网地址 → 离线库同步查询（微秒级），查不到 → 「未知」。
         """
-        max_retries = 3
-        for attempt in range(max_retries):
-            try:
-                response = await client.get(url, timeout=settings.HTTPX_DEFAULT_TIMEOUT)
-                if response.status_code == 200:
-                    return response
-            except Exception as e:
-                if attempt < max_retries - 1:
-                    continue
-                log.error(f"API 请求失败: {e}")
-        return None
+        if not cls.is_valid_ip(ip):
+            return None
+        assert ip is not None  # is_valid_ip 已确保非空
+        if cls.is_private_ip(ip):
+            return LOCATION_INTRANET
+        if not settings.IP_LOCATION_ENABLE:
+            return LOCATION_DISABLED
+        return cls._query_offline(ip)
+
+    @staticmethod
+    def _query_offline(ip: str) -> str:
+        """查询离线 xdb 库。任何异常都降级为「未知」，不影响登录主流程。"""
+        searcher = _get_searcher()
+        if searcher is None:
+            return LOCATION_UNKNOWN
+        try:
+            # 当前仅内置 IPv4 库；IPv6 客户端地址直接降级，避免误用 v4 查询器抛错
+            if ipaddress.ip_address(ip).version == 6:
+                return LOCATION_UNKNOWN
+            raw = searcher.search(ip)
+        except Exception:
+            logger.warning(f"IP 归属地离线查询失败: {ip}", exc_info=True)
+            return LOCATION_UNKNOWN
+        return _format_region(raw) or LOCATION_UNKNOWN

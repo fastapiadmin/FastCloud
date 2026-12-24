@@ -8,17 +8,14 @@ from typing import Any, Literal
 from sqlalchemy.engine.row import Row
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm.collections import InstrumentedList
-from sqlalchemy.sql.elements import Null
-from sqlalchemy.sql.expression import null
 
-from app.config.setting import settings
+from app.config.path_conf import STATIC_DIR
 from app.core.exceptions import CustomException
-from app.core.logger import log
+from app.core.logger import logger
 
 
 def import_module(module: str, desc: str) -> Any:
-    """
-    动态导入模块
+    """动态导入模块
 
     参数:
     - module (str): 模块名称。
@@ -32,16 +29,15 @@ def import_module(module: str, desc: str) -> Any:
         module = importlib.import_module(module_path)  # pyright: ignore[reportAssignmentType]
         return getattr(module, module_class)
     except ModuleNotFoundError:
-        log.error(f"❗️ 导入{desc}失败,未找到模块:{module}")
+        logger.error(f"❗️ 导入{desc}失败,未找到模块:{module}")
         raise
     except AttributeError:
-        log.error(f"❗ ️导入{desc}失败,未找到模块方法:{module}")
+        logger.error(f"❗ ️导入{desc}失败,未找到模块方法:{module}")
         raise
 
 
 async def import_modules_async(modules: list, desc: str, **kwargs) -> None:
-    """
-    异步导入模块列表
+    """异步导入模块列表
 
     参数:
     - modules (list[str]): 模块列表。
@@ -60,16 +56,15 @@ async def import_modules_async(modules: list, desc: str, **kwargs) -> None:
             module_obj = importlib.import_module(module_path)
             await getattr(module_obj, module_name)(**kwargs)
         except ModuleNotFoundError:
-            log.error(f"❌️ 导入{desc}失败,未找到模块:{module}")
+            logger.error(f"❌️ 导入{desc}失败,未找到模块:{module}")
             raise
         except AttributeError:
-            log.error(f"❌️ 导入{desc}失败,未找到模块方法:{module}")
+            logger.error(f"❌️ 导入{desc}失败,未找到模块方法:{module}")
             raise
 
 
 def get_random_character() -> str:
-    """
-    生成随机字符串
+    """生成随机字符串
 
     返回:
     - str: 随机字符串。
@@ -78,8 +73,7 @@ def get_random_character() -> str:
 
 
 def uuid4_str() -> str:
-    """
-    数据库引擎 UUID 类型兼容：返回无连字符的 UUID 字符串。
+    """数据库引擎 UUID 类型兼容：返回无连字符的 UUID 字符串。
 
     返回:
     - str: UUID 字符串。
@@ -87,9 +81,50 @@ def uuid4_str() -> str:
     return str(uuid.uuid4())
 
 
-def get_parent_id_map(model_list: Sequence[DeclarativeBase]) -> dict[int, int]:
+def search_to_dict(search: Any, default: Any = None) -> dict | None:
+    """将 Pydantic 查询模型转为参数字典。
+
+    - search 为 None 时返回 default（默认 None）。
+    - search 非空时调用 model_dump() 提取字段字典，排除 None 值。
+    - 自动合并 ``_start`` / ``_end`` 时间范围对为 ``("between", [start, end])``。
+    - 自动将 ``json_schema_extra={"q": "op"}`` 标记的字段转为 ``("op", value)`` 元组。
+
+    参数:
+    - search: Pydantic 查询模型或 None。
+    - default: search 为 None 时的返回值，默认 None。
+
+    返回:
+    - dict | None: 查询参数字典或 None。
     """
-    获取父级 ID 映射字典
+    if not search:
+        return default
+    d = search.model_dump(exclude_none=True)
+
+    # 自动合并 _start/_end 时间范围对 → ("between", [start, end])
+    # 适用业务时间列（date/time/datetime），如 begin_date_start / begin_date_end
+    for key in list(d.keys()):
+        if key.endswith("_start"):
+            base = key[: -len("_start")]
+            end_key = f"{base}_end"
+            if end_key in d:
+                d[base] = ("between", [d.pop(key), d.pop(end_key)])
+
+    # 处理数组格式的时间范围参数 → ("between", [start, end])
+    for key in list(d.keys()):
+        if isinstance(d[key], list) and len(d[key]) == 2 and key.endswith("_time"):
+            d[key] = ("between", d[key])
+
+    for field_name, field_info in type(search).model_fields.items():
+        if field_name not in d:
+            continue
+        q_op = (field_info.json_schema_extra or {}).get("q")
+        if q_op:
+            d[field_name] = (q_op, d[field_name])
+    return d
+
+
+def get_parent_id_map(model_list: Sequence[DeclarativeBase]) -> dict[int, int]:
+    """获取父级 ID 映射字典
 
     参数:
     - model_list (Sequence[DeclarativeBase]): 模型列表。
@@ -100,11 +135,8 @@ def get_parent_id_map(model_list: Sequence[DeclarativeBase]) -> dict[int, int]:
     return {item.id: item.parent_id for item in model_list}  # pyright: ignore[reportAttributeAccessIssue]
 
 
-def get_parent_recursion(
-    id: int, id_map: dict[int, int], ids: list[int] | None = None
-) -> list[int]:
-    """
-    递归获取所有父级 ID
+def get_parent_recursion(id: int, id_map: dict[int, int], ids: list[int] | None = None) -> list[int]:
+    """递归获取所有父级 ID
 
     参数:
     - id (int): 当前 ID。
@@ -127,8 +159,7 @@ def get_parent_recursion(
 def get_child_id_map(
     model_list: Sequence[DeclarativeBase],
 ) -> dict[int, list[int]]:
-    """
-    获取子级 ID 映射字典
+    """获取子级 ID 映射字典
 
     参数:
     - model_list (Sequence[DeclarativeBase]): 模型列表。
@@ -144,11 +175,8 @@ def get_child_id_map(
     return data_map
 
 
-def get_child_recursion(
-    id: int, id_map: dict[int, list[int]], ids: list[int] | None = None
-) -> list[int]:
-    """
-    递归获取所有子级 ID
+def get_child_recursion(id: int, id_map: dict[int, list[int]], ids: list[int] | None = None) -> list[int]:
+    """递归获取所有子级 ID
 
     参数:
     - id (int): 当前 ID。
@@ -166,8 +194,7 @@ def get_child_recursion(
 
 
 def traversal_to_tree(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """
-    通过遍历算法构造树形结构
+    """通过遍历算法构造树形结构
 
     参数:
     - nodes (list[dict[str, Any]]): 树节点列表。
@@ -193,9 +220,9 @@ def traversal_to_tree(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     parent_node["children"] = []
                 if node not in parent_node["children"]:
                     parent_node["children"].append(node)
-            else:
-                if node not in tree:
-                    tree.append(node)
+            # 父节点不存在说明是历史脏数据（例如父菜单已删除、按钮子节点残留）。
+            # 不能把孤儿节点提升为根节点，否则菜单管理页会把按钮显示在最外层。
+            # 数据层由迁移清理，这里保证即使库里暂时还有脏数据也不会污染树。
 
     # 确保所有节点都有children字段
     for node in tree:
@@ -205,11 +232,8 @@ def traversal_to_tree(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return tree
 
 
-def recursive_to_tree(
-    nodes: list[dict[str, Any]], *, parent_id: int | None = None
-) -> list[dict[str, Any]]:
-    """
-    通过递归算法构造树形结构（性能影响较大）
+def recursive_to_tree(nodes: list[dict[str, Any]], *, parent_id: int | None = None) -> list[dict[str, Any]]:
+    """通过递归算法构造树形结构（性能影响较大）
 
     参数:
     - nodes (list[dict[str, Any]]): 树节点列表。
@@ -229,8 +253,7 @@ def recursive_to_tree(
 
 
 def bytes2human(n: int, format_str: str = "%(value).1f%(symbol)s") -> str:
-    """
-    字节数转人类可读格式
+    """字节数转人类可读格式
     Used by various scripts. See:
     http://goo.gl/zeJZl
 
@@ -256,8 +279,7 @@ def bytes2human(n: int, format_str: str = "%(value).1f%(symbol)s") -> str:
 
 
 def bytes2file_response(bytes_info: bytes) -> Generator[bytes, Any, None]:
-    """
-    将字节内容封装为单块流式生成器，供文件下载响应使用。
+    """将字节内容封装为单块流式生成器，供文件下载响应使用。
 
     参数:
     - bytes_info (bytes): 文件二进制内容。
@@ -269,8 +291,7 @@ def bytes2file_response(bytes_info: bytes) -> Generator[bytes, Any, None]:
 
 
 def get_filepath_from_url(url: str) -> Path:
-    """
-    工具方法：根据请求参数获取文件路径
+    """工具方法：根据请求参数获取文件路径
 
     参数:
     - url (str): 请求参数中的 url 参数。
@@ -282,15 +303,28 @@ def get_filepath_from_url(url: str) -> Path:
     task_id = file_info[0].split("=")[1]
     file_name = file_info[1].split("=")[1]
     task_path = file_info[2].split("=")[1]
-    filepath = settings.STATIC_ROOT.joinpath(task_path, task_id, file_name)
+    filepath = STATIC_DIR.joinpath(task_path, task_id, file_name)
 
     return filepath
 
 
+def compute_menu_route_first_segment(
+    parent_catalog_id: int | None,  # noqa: ARG001
+    package_name: str,
+    module_name: str | None,  # noqa: ARG001
+) -> str:
+    """前端页面路由首段 — 始终使用 ``module_xxx`` 作为路由首段。
+
+    路由首段的通用规范化函数。
+    """
+    pn = (package_name or "").strip()
+    if not pn:
+        raise CustomException(msg="包名不能为空")
+    return pn if pn.startswith("module_") else f"module_{pn}"
+
+
 class SqlalchemyUtil:
-    """
-    sqlalchemy工具类
-    """
+    """sqlalchemy工具类"""
 
     @classmethod
     def base_to_dict(
@@ -298,8 +332,7 @@ class SqlalchemyUtil:
         obj: DeclarativeBase | dict[str, Any],
         transform_case: Literal["no_case", "snake_to_camel", "camel_to_snake"] = "no_case",
     ):
-        """
-        将 SQLAlchemy 模型或字典转为普通 dict，并可做键名大小写转换。
+        """将 SQLAlchemy 模型或字典转为普通 dict，并可做键名大小写转换。
 
         参数:
         - obj (DeclarativeBase | dict[str, Any]): 模型实例或字典。
@@ -329,8 +362,7 @@ class SqlalchemyUtil:
         result: Any,
         transform_case: Literal["no_case", "snake_to_camel", "camel_to_snake"] = "no_case",
     ):
-        """
-        将 SQLAlchemy 查询结果（模型、列表、Row 等）递归序列化为可 JSON 化结构。
+        """将 SQLAlchemy 查询结果（模型、列表、Row 等）递归序列化为可 JSON 化结构。
 
         参数:
         - result (Any): ORM 对象、列表、Row 等。
@@ -356,34 +388,12 @@ class SqlalchemyUtil:
             return result_dict
         return result
 
-    @classmethod
-    def get_server_default_null(
-        cls, dialect_name: str, need_explicit_null: bool = True
-    ) -> Null | None:
-        """
-        按方言返回列默认值中的 NULL 表达（PostgreSQL 可显式 DEFAULT NULL）。
-
-        参数:
-        - dialect_name (str): 数据库方言名。
-        - need_explicit_null (bool): 是否生成显式 NULL 默认值。
-
-        返回:
-        - Null | None: SQLAlchemy null() 或 None。
-        """
-        if need_explicit_null and dialect_name == "postgres":
-            return null()
-        return None
-
-
 class CamelCaseUtil:
-    """
-    下划线形式(snake_case)转小驼峰形式(camelCase)工具方法
-    """
+    """下划线形式(snake_case)转小驼峰形式(camelCase)工具方法"""
 
     @classmethod
     def snake_to_camel(cls, snake_str: str):
-        """
-        下划线形式 (snake_case) 转为小驼峰形式 (camelCase)。
+        """下划线形式 (snake_case) 转为大驼峰形式 (PascalCase)。
 
         参数:
         - snake_str (str): 下划线分隔字符串。
@@ -391,17 +401,12 @@ class CamelCaseUtil:
         返回:
         - str: 合并首字母大写后的驼峰字符串。
         """
-        # 分割字符串
         words = snake_str.split("_")
-        # 小驼峰命名，第一个词首字母小写，其余词首字母大写
-        # return words[0] + ''.join(word.capitalize() for word in words[1:])
-        # 大驼峰命名，所有词首字母大写
         return "".join(word.capitalize() for word in words)
 
     @classmethod
     def transform_result(cls, result: Any):
-        """
-        将查询结果递归序列化并将键名转为小驼峰。
+        """将查询结果递归序列化并将键名转为小驼峰。
 
         参数:
         - result (Any): ORM 查询结果或嵌套结构。
@@ -413,14 +418,11 @@ class CamelCaseUtil:
 
 
 class SnakeCaseUtil:
-    """
-    小驼峰形式(camelCase)转下划线形式(snake_case)工具方法
-    """
+    """小驼峰形式(camelCase)转下划线形式(snake_case)工具方法"""
 
     @classmethod
     def camel_to_snake(cls, camel_str: str):
-        """
-        小驼峰形式 (camelCase) 转为下划线形式 (snake_case)。
+        """小驼峰形式 (camelCase) 转为下划线形式 (snake_case)。
 
         参数:
         - camel_str (str): 驼峰字符串。
@@ -434,8 +436,7 @@ class SnakeCaseUtil:
 
     @classmethod
     def transform_result(cls, result: Any):
-        """
-        将查询结果递归序列化并将键名转为下划线形式。
+        """将查询结果递归序列化并将键名转为下划线形式。
 
         参数:
         - result (Any): ORM 查询结果或嵌套结构。
@@ -444,3 +445,13 @@ class SnakeCaseUtil:
         - Any: 下划线键名的序列化结果。
         """
         return SqlalchemyUtil.serialize_result(result=result, transform_case="camel_to_snake")
+
+
+def format_bound_names(names: list[str] | set[str] | tuple[str, ...], limit: int = 5) -> str:
+    """格式化绑定对象名称，超出 limit 时显示“等 N 个”。"""
+    values = [str(name) for name in names if name not in (None, "")]
+    if not values:
+        return ""
+    shown = values[:limit]
+    suffix = f" 等 {len(values)} 个" if len(values) > limit else ""
+    return "、".join(shown) + suffix

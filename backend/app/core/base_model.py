@@ -1,26 +1,25 @@
-from datetime import datetime
-from typing import TYPE_CHECKING, Optional
+from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Index, Integer, MetaData, String
 from sqlalchemy.ext.asyncio import AsyncAttrs
-from sqlalchemy.orm import (
-    DeclarativeBase,
-    Mapped,
-    declared_attr,
-    mapped_column,
-    relationship,
-)
+from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column, relationship
 
-if TYPE_CHECKING:
-    from app.api.v1.module_system.user.model import UserModel
-
-from app.common.enums import PermissionFilterStrategy
 from app.utils.common_util import uuid4_str
+
+# 显式声明索引命名，保持与 SQLAlchemy 默认模板一致，便于阅读和后续维护。
+NAMING_CONVENTION: dict[str, str] = {
+    "ix": "ix_%(column_0_label)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+# SQLAlchemy 通用 JSON 类型在 SQLite 中以 JSON 文本存储。
+JSONType = JSON
 
 
 class MappedBase(AsyncAttrs, DeclarativeBase):
-    """
-    声明式基类
+    """声明式基类
 
     `AsyncAttrs <https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html#sqlalchemy.ext.asyncio.AsyncAttrs>`__
 
@@ -28,18 +27,19 @@ class MappedBase(AsyncAttrs, DeclarativeBase):
 
     `mapped_column() <https://docs.sqlalchemy.org/en/20/orm/mapping_api.html#sqlalchemy.orm.mapped_column>`__
 
-    兼容 SQLite、MySQL 和 PostgreSQL
+    数据库：SQLite
     """
 
     __abstract__: bool = True
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
-    # 权限过滤策略，子类可以覆盖
-    __permission_strategy__: PermissionFilterStrategy = PermissionFilterStrategy.DATA_SCOPE
+    @declared_attr.directive
+    def __tablename__(cls) -> str:
+        return cls.__name__.lower()
 
 
 class ModelMixin(MappedBase):
-    """
-    模型混入类 - 提供通用字段和功能
+    """模型混入类 - 提供通用字段和功能
 
     基础模型混合类 Mixin: 一种面向对象编程概念, 使结构变得更加清晰
 
@@ -67,6 +67,14 @@ class ModelMixin(MappedBase):
 
     __abstract__: bool = True
 
+    @declared_attr.directive
+    def __table_args__(cls) -> tuple:
+        table_name = cls.__tablename__ if hasattr(cls, "__tablename__") else cls.__name__.lower()
+        return (
+            Index(f"ix_{table_name}_status_deleted", "status", "is_deleted"),
+            Index(f"ix_{table_name}_created_deleted", "created_time", "is_deleted"),
+        )
+
     # 基础字段
     id: Mapped[int] = mapped_column(
         Integer,
@@ -83,46 +91,46 @@ class ModelMixin(MappedBase):
         comment="UUID全局唯一标识",
         index=True,
     )
-    status: Mapped[str] = mapped_column(
-        String(10),
-        default="0",
+    is_deleted: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
         nullable=False,
-        comment="状态(0:正常 1:禁用)",
+        comment="是否已删除(0:未删除 1:已删除)",
         index=True,
     )
-    description: Mapped[str | None] = mapped_column(
-        Text, default=None, nullable=True, comment="备注/描述"
-    )
     created_time: Mapped[datetime] = mapped_column(
-        DateTime,
-        default=datetime.now,
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
         nullable=False,
         comment="创建时间",
         index=True,
     )
     updated_time: Mapped[datetime] = mapped_column(
-        DateTime,
-        default=datetime.now,
-        onupdate=datetime.now,
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
         nullable=False,
         comment="更新时间",
-        index=True,
+    )
+    deleted_time: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        default=None,
+        nullable=True,
+        comment="删除时间",
     )
 
 
 class UserMixin(MappedBase):
-    """
-    用户审计字段 Mixin
+    """用户审计字段 Mixin
 
-    用于记录数据的创建者和更新者
-    用于实现数据权限中的"仅本人数据权限"
+    CRUD（base_crud.py）会自动检测并预加载 created_by/updated_by（使用 joinedload，一对一关系最高效），
+    无需在 service 层显式声明。deleted_by 仅在回收站等特定场景需要时通过 preload 参数显式获取。
     """
 
     __abstract__: bool = True
 
     created_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("sys_user.id", ondelete="SET NULL", onupdate="CASCADE"),
         default=None,
         nullable=True,
         index=True,
@@ -130,39 +138,43 @@ class UserMixin(MappedBase):
     )
     updated_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("sys_user.id", ondelete="SET NULL", onupdate="CASCADE"),
         default=None,
         nullable=True,
         index=True,
         comment="更新人ID",
     )
 
-    @declared_attr
-    def created_by(self) -> Mapped[Optional["UserModel"]]:
-        """
-        创建人关联关系（延迟加载，避免循环依赖）。
+    deleted_id: Mapped[int | None] = mapped_column(
+        Integer,
+        default=None,
+        nullable=True,
+        index=True,
+        comment="删除人ID",
+    )
 
-        返回:
-        - Mapped[Optional[UserModel]]: 创建人 ORM 关系。
-        """
+    @declared_attr
+    def created_by(self):
+        """创建人关联关系"""
         return relationship(
             "UserModel",
-            lazy="selectin",
-            foreign_keys=lambda: self.created_id,  # pyright: ignore[reportArgumentType]
+            primaryjoin=f"foreign({self.__name__}.created_id) == remote(UserModel.id)",
             uselist=False,
         )
 
     @declared_attr
-    def updated_by(self) -> Mapped[Optional["UserModel"]]:
-        """
-        更新人关联关系（延迟加载，避免循环依赖）。
-
-        返回:
-        - Mapped[Optional[UserModel]]: 更新人 ORM 关系。
-        """
+    def updated_by(self):
+        """更新人关联关系"""
         return relationship(
             "UserModel",
-            lazy="selectin",
-            foreign_keys=lambda: self.updated_id,  # pyright: ignore[reportArgumentType]
+            primaryjoin=f"foreign({self.__name__}.updated_id) == remote(UserModel.id)",
+            uselist=False,
+        )
+
+    @declared_attr
+    def deleted_by(self):
+        """删除人关联关系"""
+        return relationship(
+            "UserModel",
+            primaryjoin=f"foreign({self.__name__}.deleted_id) == remote(UserModel.id)",
             uselist=False,
         )

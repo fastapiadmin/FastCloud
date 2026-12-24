@@ -1,24 +1,33 @@
-import request from "@/utils/request";
+import { request } from "@utils";
 
 const API_PATH = "/system/auth";
 
 const AuthAPI = {
+  /**
+   * 登录
+   * @param body 登录参数
+   * @returns 登录响应
+   */
   login(body: LoginFormData) {
     return request<ApiResponse<LoginResult>>({
       url: `${API_PATH}/login`,
       method: "post",
       headers: {
         "Content-Type": "multipart/form-data",
+        "X-Auth-Client": "web",
       },
       data: body,
     });
   },
 
-  refreshToken(body: RefreshToekenBody) {
-    return request<ApiResponse<LoginResult>>({
+  refreshToken(refreshToken?: string) {
+    return request<ApiResponse<JWTOut>>({
       url: `${API_PATH}/token/refresh`,
       method: "post",
-      data: body,
+      // 静默续期：成功不弹全局消息（由 http 拦截器排除 token/refresh）
+      // Web 不传 body，依赖 HttpOnly Cookie；H5 仍可传字符串
+      data: refreshToken || undefined,
+      headers: { "X-Auth-Client": "web" },
     });
   },
 
@@ -29,48 +38,58 @@ const AuthAPI = {
     });
   },
 
-  logout(body: LogoutBody) {
+  logout(body: string) {
     return request<ApiResponse>({
       url: `${API_PATH}/logout`,
       method: "post",
       data: body,
     });
   },
+
+  /** 滑块验证完成后端标记 */
+  sliderComplete(captchaKey: string, position?: number) {
+    return request<ApiResponse<{ captcha_key: string; verified: boolean }>>({
+      url: `${API_PATH}/captcha/slider/complete`,
+      method: "post",
+      data: { captcha_key: captchaKey, position },
+    });
+  },
 };
 
 export default AuthAPI;
 
-/** 登录表单数据 */
+// ─── Auth 类型定义 ───
+
+/** 登录表单 */
 export interface LoginFormData {
   username: string;
   password: string;
-  captcha_key: string;
-  captcha: string;
-  remember: boolean;
-  login_type: string;
+  captcha_key?: string;
+  captcha?: string;
+  remember?: boolean;
+  login_type?: string;
 }
 
-// 刷新令牌
-export interface RefreshToekenBody {
-  refresh_token: string;
-}
-
-/** 登录响应 */
-export interface LoginResult {
+/** JWT 响应 (JWTOutSchema) */
+export interface JWTOut {
   access_token: string;
   refresh_token: string;
   token_type: string;
   expires_in: number;
 }
 
+/** 登录成功返回 */
+export type LoginResult = JWTOut;
+
 /** 验证码信息 */
 export interface CaptchaInfo {
   enable: boolean;
   key: string;
   img_base: string;
-}
-
-/** 退出登录操作 */
-export interface LogoutBody {
-  token: string;
+  piece_base: string;
+  piece_y: number;
+  piece_width: number;
+  piece_height: number;
+  bg_width: number;
+  bg_height: number;
 }

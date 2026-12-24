@@ -1,190 +1,136 @@
-<div align="center">
-     <p align="center">
-          <img src="backend/data/logo.png" width="150" height="150" alt="logo" />  
-     </p>
-     <h1>FastCloud <sup style="background-color: #28a745; color: white; padding: 2px 6px; border-radius: 3px; font-size: 0.4em; vertical-align: super; margin-left: 5px;">v2.0.0</h1>
-     <h3>现代化全栈快速开发平台</h3>
-     <p>如果你喜欢这个项目，给个 ⭐️ 支持一下吧！</p>
-     <p align="center">
-          <a href="https://gitee.com/fastapiadmin/FastCloud.git" target="_blank">
-               <img src="https://gitee.com/fastapiadmin/FastCloud/badge/star.svg?theme=dark" alt="Gitee Stars">
-          </a>
-          <a href="https://github.com/fastapiadmin/FastCloud.git" target="_blank">
-               <img src="https://img.shields.io/github/stars/fastapiadmin/FastCloud?style=social" alt="GitHub Stars">
-          </a>
-          <a href="https://gitee.com/fastapiadmin/FastCloud/blob/master/LICENSE" target="_blank">
-               <img src="https://img.shields.io/badge/License-MIT-orange" alt="License">
-          </a>
-          <img src="https://img.shields.io/badge/Python-≥3.10-blue"> 
-          <img src="https://img.shields.io/badge/NodeJS-≥20.0-blue"> 
-          <img src="https://img.shields.io/badge/MySQL-≥8.0-blue"> 
-          <img src="https://img.shields.io/badge/Redis-≥7.0-blue"> 
-          <img src="https://img.shields.io/badge/-HTML5-E34F26?style=flat-square&logo=html5&logoColor=white"/> 
-          <img src="https://img.shields.io/badge/-CSS3-1572B6?style=flat-square&logo=css3"/> 
-          <img src="https://img.shields.io/badge/-JavaScript-563D7C?style=flat-square&logo=bootstrap"/> 
-     </p>
+# FastCloud
 
-简体中文 | [English](./README.en.md)
+FastCloud 是从 [FastapiAdmin](https://github.com/fastapiadmin/FastapiAdmin) 抽离出来的轻量后台管理系统。系统管理保留的接口、数据模型、业务逻辑与前端页面均以 FastapiAdmin 源码为基础做减法，不是另起一套实现。
 
-</div>
+- **保留**：登录认证（账号密码、滑块验证码、Token 刷新、注册、找回密码）、首页、个人中心、用户、角色、菜单、部门、岗位、登录日志、操作日志、头像/文件上传下载、健康检查。登录页默认提供种子账号下拉选择。
+- **去掉**：代码生成、AI 助手、任务调度、工作流/工单、通知公告、字典/参数/版本管理、在线用户、服务/缓存监控等非必要模块。
+- **数据库**：只支持 SQLite（SQLAlchemy 2 异步 + aiosqlite，开启 WAL 与 busy_timeout）。
+- **状态存储**：后端不设缓存层，不使用 Redis、fakeredis 或进程内 `MemoryCache`。登录会话和认证验证码直接存入 SQLite；权限按请求从用户当前角色和菜单计算，服务重启后登录状态仍然有效。
+- **前端**：保留 FastapiAdmin 的 Vue 3 + TypeScript + Vite + Element Plus 技术栈和交互方式，只保留上述页面对应的路由、组件、API 和依赖。
 
-## 📘 项目介绍
+## 快速开始
 
-**FastCloud** 是FastapiAdmin工程轻量化版本，旨在帮助开发者高效搭建高质量的企业级中后台系统。该项目采用 **前后端分离架构**，融合 Python 后端框架 `FastAPI` 和前端主流框架 `Vue3` 实现多端统一开发，提供了一站式开箱即用的开发体验。
+环境要求：Python 3.12、[uv](https://docs.astral.sh/uv/)、Node.js 20+、pnpm 9（`corepack enable` 后使用仓库声明的版本）。
 
-> **设计初心**: 以模块化、松耦合为核心，追求丰富的功能模块、简洁易用的接口、详尽的开发文档和便捷的维护方式。通过统一框架和组件，降低技术选型成本，遵循开发规范和设计模式，构建强大的代码分层模型，搭配完善的本地中文化支持，专为团队和企业开发场景量身定制。
-
-<a id="packaging-philosophy"></a>
-
-## 📐 分包理念：两种组织方式与本项目选择
-
-讨论的是**源码目录如何划分**（文件夹怎么分包），与是否在代码里做 MVC / Controller–Service–CRUD **逻辑分层**不是同一件事：分层可以有，且本项目仍有；差别在于**第一层**是按「业务域」还是按「技术层」切目录。
-
-| 方式 | 组织方式 | 典型目录（示例） |
-|------|----------|------------------|
-| **按技术层次分包**（package by layer） | 同一类技术文件归在一起 | 顶层 `models/`、`schemas/`、`cruds/`、`services/`、`controllers/` … |
-| **按业务特性分包**（package by feature / vertical slice） | 同一业务域的文件归在一起 | 后端 `app/api/v1/module_*/<子域>/` 下并列 `controller.py`、`service.py`、`crud.py`、`model.py`、`schema.py`；可选能力在 `app/plugin/...` |
-
-**本项目（后端）采用：按业务特性分包（竖切）。**
-
-**设计初心（为何这样选）**
-
-- **解耦的单位是业务边界**：以系统管理、监控、各业务子域等为模块，子域内再分文件；多人协作时尽量落在不同子目录，减少无关冲突，而不是所有人改同一套全局 `models/`、`services/`。
-- **面向未来的拆分**：若后续要将某一模块独立成子工程、独立仓库或独立发布，**一整块目录**即是一条自然边界；按层分包则往往需要跨多个顶层目录抽取，迁移成本更高。
-- **分层仍然存在**：Controller → Service → CRUD → Model / Schema 的**逻辑分层没有消失**，只是**叠在业务包内部**，而不是用「全项目唯一的分层目录」作为第一维划分。
-
-**与按层分包的取舍**：按层分包在「小团队、强调整体浏览某一技术层」时也有其价值；本项目在**优先域解耦、优先多团队按模块并行**的前提下，明确采用**按特性竖切**。若更关注单仓库内一眼扫全表结构，可配合 IDE、数据库工具与 Alembic，而不必为此改为全局 `models/` 单目录。
-
----
-
-## 🎯 核心优势
-
-| 优势 | 描述 |
-| ---- | ---- |
-| 🔥 **现代化技术栈** | 基于 FastAPI + Vue3 + TypeScript 等前沿技术构建 |
-| ⚡ **高性能异步** | 利用 FastAPI 异步特性和 Redis 缓存优化响应速度 |
-| 🔐 **安全可靠** | JWT + OAuth2 认证机制，RBAC 权限控制模型 |
-| 🧱 **模块化设计** | 高度解耦的系统架构，便于扩展和维护 |
-| 🌐 **全栈支持** | Web端 + 移动端(H5) + 后端一体化解决方案 |
-| 🚀 **快速部署** | Docker 一键部署，支持生产环境快速上线 |
-| 📖 **完善文档** | 详细的开发文档和教程，降低学习成本 |
-| 🤖 **智能体框架** | 基于Agno的开发智能体 |
-
-## 🍪 演示环境
-
-- 💻 网页端：[https://service.fastapiadmin.com/web](https://service.fastapiadmin.com/web)
-- 📱 移动端：[https://service.fastapiadmin.com/app](https://service.fastapiadmin.com/app)
-- 👤 登录账号：`admin` 密码：`123456`
-
-
-## 📦 工程结构概览
-
-```sh
-FastapiAdmin
-├─ backend               # 后端工程 (FastAPI + Python)
-├─ frontend              # Web前端工程 (Vue3 + Element Plus)
-├─ LICENSE               # 开源协议
-|─ README.en.md          # 英文文档
-└─ README.md             # 中文文档
-```
-
-## 🔧 模块展示
-
-### web 端
-
-| 模块名 <div style="width:60px"/> | 截图 |
-| ----- | --- |
-| 仪表盘   | ![仪表盘](backend/data/dashboard.png) |
-| 代码生成  | ![代码生成](backend/data/gencode.png) |
-| 智能助手  | ![智能助手](backend/data/ai.png) |
-
-
-## 🚀 快速开始
-
-### 环境要求
-
-| 类型 | 技术栈 | 版本 |
-|------|--------|------|
-| 后端 | Python | ≥ 3.10（推荐 3.12） |
-| 后端 | FastAPI | 0.109+ |
-| 前端 | Node.js | ≥ 20.0 |
-| 前端 | Vue3 | 3.3+ |
-| 数据库 |  SQLite | 见 `backend/env` 配置 |
-
-### 获取代码
-
-```bash
-# 克隆代码到本地
-git clone https://gitee.com/fastapiadmin/FastCloud.git
-# 或者
-git clone https://github.com/fastapiadmin/FastCloud.git
-```
-
-### 后端启动
-
-#### 使用 uv（推荐，与 `backend/pyproject.toml` 一致）
+### 1. 启动后端
 
 ```bash
 cd backend
+cp env/.env.example env/.env.dev
+# 编辑 env/.env.dev：至少把 SECRET_KEY 换成随机长密钥
 uv sync
-# 启动
-uv run main.py run
+uv run python main.py run --env=dev
 ```
 
-#### 使用传统 pip / venv
+首次启动会自动建表并写入 SQLite 种子数据（`backend/data/fastcloud.db`）。默认文档地址：
 
-```bash
-cd backend
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-python main.py run
-```
+- Swagger UI：<http://127.0.0.1:8001/docs>
+- ReDoc：<http://127.0.0.1:8001/redoc>
+- 健康检查：<http://127.0.0.1:8001/api/v1/monitor/health/check>
 
-### 前端端启动
+本地种子账号（**仅用于开发体验，首次登录后请修改密码**）：
 
-#### 使用pnpm或npm
+| 用户名 | 密码 |
+| --- | --- |
+| `super` | `123456` |
+| `admin` | `123456` |
+| `user` | `123456` |
+
+登录页默认显示这三个种子账号的下拉选项；不需要时可在 `frontend/.env` 设置 `VITE_APP_SHOW_DEMO_LOGIN=false`。
+
+如要修改初始账号/口令，可调整 `backend/sql/sys_user.json` 后清空本地 SQLite 文件重新初始化。
+
+### 2. 启动前端（开发）
 
 ```bash
 cd frontend
 pnpm install
-# 启动
 pnpm dev
-# 构建生产版本
+```
+
+打开 <http://127.0.0.1:5180/>。Vite 会把 `/api/v1` 请求代理到后端，所以需要先让后端运行在 `127.0.0.1:8001`。
+
+### 3. 单进程运行（构建前端后由后端托管）
+
+```bash
+cd frontend
+pnpm build            # 产物在 frontend/dist
+
+cd ../backend
+uv run python main.py run --env=dev
+```
+
+然后直接打开 <http://127.0.0.1:8001/>。后端会托管 `frontend/dist` 的静态页面，API 统一使用 `/api/v1` 前缀。
+
+> SQLite 轻量部署默认单进程运行（`WORKERS=1`）。会话和认证一次性状态保存在 SQLite 中，服务重启不会丢失；默认配置无需额外安装任何缓存服务。
+
+## 配置说明
+
+后端配置位于 `backend/app/config/setting.py`，通过 `ENVIRONMENT` 选择 `backend/env/.env.{ENVIRONMENT}`。常用项：
+
+| 变量 | 说明 | 默认/示例 |
+| --- | --- | --- |
+| `ENVIRONMENT` | 运行环境，决定读取哪个 env 文件 | `dev` |
+| `SECRET_KEY` | JWT 等使用的密钥，生产必须替换 | 示例值不可用于生产 |
+| `DATABASE_NAME` | SQLite 文件，相对路径基于 `backend` 目录 | `data/fastcloud.db` |
+| `CAPTCHA_ENABLE` | 登录图形验证码开关 | `True` |
+| `DEBUG` | 调试/重载开关 | `True`（dev） |
+| `SERVER_HOST` / `SERVER_PORT` | 监听地址与端口 | `127.0.0.1` / `8001` |
+| `WORKERS` | 进程数，SQLite 轻量部署默认 1 | `1` |
+| `REFRESH_TOKEN_EXPIRE_SECONDS` / `ACCESS_TOKEN_EXPIRE_SECONDS` | 刷新/访问令牌有效期 | 7 天 / 15 分钟 |
+
+- 前端开发环境配置在 `frontend/.env`：`VITE_APP_TITLE`、`VITE_PORT`、`VITE_BASE_URL`、`VITE_APP_BASE_API` 等。
+- 前端开发代理默认指向 `http://127.0.0.1:8001`；需要更改地址时复制 `frontend/.env.development.example` 为 `frontend/.env.development`，再设置 `VITE_API_BASE_URL`。
+- 登录认证仅保留账号密码、滑块验证码、注册和找回/修改密码；短信验证码登录、第三方 OAuth、身份绑定及微信小程序登录的入口、接口与配置均已移除。
+- 生产部署请修改 `SECRET_KEY`、关闭 `DEBUG`，并配置真实 HTTPS 与 `REFRESH_COOKIE_SECURE` 等安全项。
+
+## 项目结构
+
+```text
+FastCloud/
+├── backend/
+│   ├── app/
+│   │   ├── api/v1/                 # 路由聚合与依赖
+│   │   ├── common/                 # 公共常量、枚举、响应模型
+│   │   ├── config/                 # 配置与路径
+│   │   ├── core/                   # 数据库、认证、中间件、异常等
+│   │   ├── modules/
+│   │   │   ├── common/file/        # 文件上传/下载
+│   │   │   ├── monitor/health/     # 健康检查
+│   │   │   └── system/
+│   │   │       ├── auth/           # 登录认证、滑块验证码
+│   │   │       ├── user/ role/ menu/ dept/ position/
+│   │   │       └── log/            # 登录日志、操作日志
+│   │   ├── scripts/                # 初始化数据库、写入种子数据
+│   │   └── utils/                  # 密码、上传、Excel 等工具
+│   ├── env/.env.example            # 环境配置示例
+│   ├── sql/                        # 用户/角色/菜单/部门/岗位种子 JSON
+│   ├── static/                     # 静态文件与上传目录
+│   ├── tests/                      # pytest 测试
+│   └── main.py                     # 命令行入口（run）
+└── frontend/                       # Vue 3 前端
+```
+
+## 与 FastapiAdmin 的对应关系
+
+- **后端入口与公共层**：`app/core/database.py` 改为 SQLite-only，移除 PostgreSQL/同步引擎分支及 Alembic；不引入缓存层，会话与验证码等必需状态直接落入 SQLite 的 `sys_user_session`、`sys_auth_state` 表；应用工厂只加载保留模块的路由。
+- **系统管理**：`auth/user/role/menu/dept/position/log` 的 controller、service、crud、model、schema 沿用 FastapiAdmin（以当前抽取版本为准），只清理对已移除模块的依赖。
+- **菜单种子**：`backend/sql/sys_menu.json` 只保留可访问保留页面的菜单/按钮权限树。
+- **前端**：保留的页面仍走 FastapiAdmin 的菜单、权限、布局和通用组件；未保留模块及其 API、组件、静态资源和依赖已删除。旧的 FastCloud 页面没有继续沿用。
+- 加密兼容标识、作者注释等少量 FastapiAdmin 来源信息按原样保留，以维持与上游实现/历史数据的兼容。
+
+## 测试与检查
+
+```bash
+cd backend
+uv run pytest
+uv run ruff check app tests main.py
+
+cd ../frontend
+pnpm type-check
+pnpm test
+pnpm lint:style-boundary
 pnpm build
 ```
 
-## ℹ️ 帮助
-
-更多详情请查看 [官方文档](https://service.fastapiadmin.com)
-
-## 👥 贡献者
-
-<a href="https://github.com/fastapiadmin/FastCloud/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=fastapiadmin/FastapiAdmin"/>
-</a>
-
-## 🙏 特别鸣谢
-
-感谢以下开源项目的贡献和支持：
-
-- [FastAPI](https://fastapi.tiangolo.com/)
-- [Pydantic](https://docs.pydantic.dev/)
-- [SQLAlchemy](https://www.sqlalchemy.org/)
-- [Vue3](https://cn.vuejs.org/)
-- [TypeScript](https://www.typescriptlang.org/)
-- [Vite](https://github.com/vitejs/vite)
-- [Element Plus](https://element-plus.org/)
-
-## 🎨 社区交流
-
-| 群组二维码 | 微信支付二维码 |
-| --- | --- |
-| ![群组二维码](backend/data/group.jpg) | ![微信支付二维码](backend/data/wechatPay.jpg) |
-
-## ❤️ 支持项目
-
-如果你喜欢这个项目，请给我一个 ⭐️ Star 支持一下吧！非常感谢！
-
-[![Stargazers over time](https://starchart.cc/fastapiadmin/FastCloud.svg?variant=adaptive)](https://starchart.cc/fastapiadmin/FastCloud)
+更多细节见 [backend/README.md](backend/README.md) 与 [frontend/README.md](frontend/README.md)。

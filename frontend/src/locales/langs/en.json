@@ -1,0 +1,1171 @@
+{
+  "aiSessionMemory": {
+    "choice": "Don’t read or write long-term memory in this chat",
+    "disabled": "Long-term memory is off",
+    "inherited": "Long-term memory follows platform and agent settings",
+    "notice": "This is not a private session. Chat history, summaries and audit records are still retained.",
+    "unconfirmed": "Could not confirm that long-term memory is off. Your message was not sent."
+  },
+  "httpMsg": {
+    "unauthorized": "Unauthorized access, please login again",
+    "forbidden": "Access to this resource is forbidden",
+    "notFound": "The requested resource does not exist",
+    "methodNotAllowed": "Request method not allowed",
+    "requestTimeout": "Request timeout, please try again later",
+    "internalServerError": "Internal server error, please try again later",
+    "badGateway": "Bad gateway error, please try again later",
+    "serviceUnavailable": "Service temporarily unavailable, please try again later",
+    "gatewayTimeout": "Gateway timeout, please try again later",
+    "requestCancelled": "Request cancelled",
+    "networkError": "Network connection error, please check your connection",
+    "requestFailed": "Request failed",
+    "requestConfigError": "Request configuration error"
+  },
+  "manualPage": {
+    "title": "User manual",
+    "intro": "Watch the walkthrough video and browse the built-in checklist mapped to implemented UI and permission codes (coverage / completeness, not a quality score). Replace the demo video URL with your own CDN in production.",
+    "videoTab": "Video",
+    "manualTab": "Acceptance checklist",
+    "widgetsTab": "Widgets",
+    "widgetsTitle": "Component showcase",
+    "widgetsIntro": "This page centralizes the public components that are not yet referenced by any business page, serving as a usage example.",
+    "widgetsMarkdown": "Markdown renderer",
+    "widgetsComment": "Comment widget",
+    "widgetsECharts": "ECharts wrapper",
+    "videoHint": "Pause, change speed, or go fullscreen anytime.",
+    "manualHint": "Use the TOC, filter, and anchors. “Functional completeness” items mirror implemented search bars, toolbars, row actions, and dialogs for gap checking."
+  },
+  "topBar": {
+    "search": {
+      "title": "Search"
+    },
+    "user": {
+      "userCenter": "User center",
+      "switchAccount": "Switch account",
+      "changeLog": "Release notes",
+      "paramConfig": "Config center",
+      "docs": "Document",
+      "tour": "Guided tour",
+      "logout": "Log out"
+    },
+    "switchAccountDialog": {
+      "subtitle": "You'll switch only after the new account is verified. Your current session stays active until then.",
+      "currentAccount": "Current account",
+      "activeTag": "Active",
+      "chooseAccount": "Choose another account",
+      "chooseHint": "Select a demo account, then verify below",
+      "noOtherAccount": "No other demo accounts are available in this environment",
+      "verifyTitle": "Verify {name}",
+      "verifyHint": "Enter this account's password and complete the slider check.",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter the password for {name}",
+      "captchaLoading": "Loading security check…",
+      "captchaLoadFailed": "Couldn't load the security check",
+      "tip": "After switching, this page is kept and menus, permissions and tabs reload for the new account.",
+      "submit": "Verify and switch",
+      "submitting": "Switching…",
+      "success": "Switched to {name}"
+    },
+    "guide": {
+      "title": "Click here to view",
+      "theme": "Theme style",
+      "menu": "Open top menu",
+      "description": "More configurations"
+    }
+  },
+  "common": {
+    "tips": "Prompt",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "logoutTips": "Do you want to log out?",
+    "reset": "Reset",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "add": "Add",
+    "clear": "Clear",
+    "export": "Export",
+    "import": "Import",
+    "query": "Query",
+    "resetQuery": "Reset Query",
+    "back": "Back",
+    "close": "Close",
+    "refresh": "Refresh",
+    "inputText": "Please enter",
+    "selectText": "Please select",
+    "startTimeText": "Start Time",
+    "endTimeText": "End Time",
+    "login": "Login",
+    "required": "This field is required",
+    "loginOut": "Logout",
+    "document": "Project Documentation",
+    "reminder": "Reminder",
+    "loginOutMessage": "Are you sure you want to log out?",
+    "ok": "OK",
+    "reload": "Reload",
+    "closeTab": "Close Tab",
+    "closeTheLeftTab": "Close Left Tabs",
+    "closeTheRightTab": "Close Right Tabs",
+    "closeOther": "Close Other Tabs",
+    "closeAll": "Close All Tabs",
+    "prevLabel": "Previous",
+    "nextLabel": "Next",
+    "skipLabel": "Skip",
+    "doneLabel": "Done",
+    "menu": "Menu",
+    "menuDes": "Menu rendered based on route structure",
+    "collapse": "Collapse/Expand",
+    "collapseDes": "Expand and collapse the menu bar",
+    "tagsView": "Tags View",
+    "tagsViewDes": "Used to record route history",
+    "tool": "Tool",
+    "toolDes": "Used to customize system settings",
+    "shrink": "Collapse",
+    "expand": "Expand",
+    "delMessage": "Delete selected data?",
+    "delWarning": "Warning",
+    "delOk": "OK",
+    "delCancel": "Cancel",
+    "delNoData": "Please select data to delete",
+    "delSuccess": "Deleted successfully",
+    "fullscreen": "Fullscreen",
+    "size": "Size",
+    "columnSetting": "Column Settings",
+    "lengthRange": "Length must be between {min} and {max} characters",
+    "notSpace": "Cannot contain spaces",
+    "notSpecialCharacters": "Cannot contain special characters",
+    "isEqual": "The two inputs are inconsistent",
+    "setting": "Settings",
+    "copySuccess": "Copy successfully",
+    "copyFailed": "Copy failed",
+    "detail": "Details",
+    "resetPassword": "Reset password",
+    "addChild": "Add child",
+    "changeStatus": "Change status",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "create": "Created",
+    "update": "Updated",
+    "sort": "Sort",
+    "dept": "Department",
+    "role": "Role",
+    "gender": "Gender",
+    "status": "Status",
+    "publish": "Release",
+    "source": "Source",
+    "target": "Target",
+    "dataScope": "Data scope",
+    "addNew": "New",
+    "batchDelete": "Batch delete",
+    "batchEnable": "Batch enable",
+    "batchDisable": "Batch disable",
+    "more": "More",
+    "table": {
+      "index": "No.",
+      "operation": "Actions",
+      "createdAt": "Created",
+      "updatedAt": "Updated",
+      "status": "Status",
+      "description": "Description",
+      "sort": "Sort",
+      "name": "Name",
+      "code": "Code",
+      "remark": "Remark"
+    },
+    "account": "Account",
+    "username": "Username",
+    "phone": "Phone",
+    "email": "Email",
+    "position": "Position",
+    "password": "Password",
+    "superuser": "Superuser",
+    "placeholder": {
+      "account": "Enter account",
+      "username": "Enter username",
+      "phone": "Enter phone number",
+      "email": "Enter email",
+      "password": "Enter password",
+      "description": "Enter description",
+      "gender": "Select gender",
+      "dept": "Select department",
+      "role": "Select role",
+      "position": "Select position",
+      "roleName": "Enter role name",
+      "positionName": "Enter position name",
+      "menuName": "Enter menu name",
+      "deptName": "Enter department name",
+      "noticeTitle": "Enter notice title",
+      "requestPath": "Enter request path"
+    },
+    "col": {
+      "roleName": "Role name",
+      "roleCode": "Role code",
+      "dataScopeLabel": "Data scope",
+      "deptName": "Department",
+      "positionName": "Position name",
+      "positionSort": "Position sort",
+      "menuName": "Menu name",
+      "menuTitle": "Menu title",
+      "type": "Type",
+      "terminal": "Client",
+      "permission": "Permission",
+      "routeName": "Route name",
+      "routePath": "Route path",
+      "componentPath": "Component",
+      "activePath": "Active path",
+      "noticeTitle": "Notice title",
+      "noticeType": "Notice type",
+      "createdBy": "Created by",
+      "updatedBy": "Updated by",
+      "loginTime": "Login time",
+      "loginIp": "Login IP",
+      "loginLocation": "Login location",
+      "requestPath": "Request path",
+      "requestMethod": "Method",
+      "responseCode": "Status code",
+      "requestIp": "Request IP",
+      "processTime": "Duration",
+      "operator": "Operator",
+      "module": "Module",
+      "loginStatus": "Login status",
+      "browser": "Browser",
+      "os": "OS"
+    },
+    "menuTitle": {
+      "home": "Home",
+      "dashboard": "Monitoring",
+      "system": "System",
+      "api": "API",
+      "generator": "Generator",
+      "ai": "AI",
+      "task": "Task",
+      "menu": "Menu",
+      "dict": "Dictionary",
+      "params": "Parameters",
+      "dept": "Departments",
+      "position": "Positions",
+      "role": "Roles",
+      "user": "Users",
+      "log": "Logs",
+      "notice": "Notices",
+      "ticket": "Tickets",
+      "version": "Versions",
+      "online": "Online",
+      "server": "Server",
+      "cache": "Cache",
+      "cron": "Cron",
+      "storage": "Storage",
+      "browse": "Files",
+      "node": "Nodes",
+      "transfer": "Transfers",
+      "workflow": "Workflows",
+      "profile": "Profile"
+    },
+    "success": "Success",
+    "failed": "Failed",
+    "yes": "Yes",
+    "no": "No",
+    "male": "Male",
+    "female": "Female",
+    "draft": "Draft",
+    "published": "Published",
+    "archived": "Archived",
+    "loadFailed": "Failed to load",
+    "retry": "Retry",
+    "noData": "No data",
+    "rolledBack": "Rolled back",
+    "unknown": "Unknown",
+    "dataScopeAll": "All data",
+    "dataScopeSelf": "Own data only",
+    "dataScopeDept": "Department and below",
+    "catalog": "Catalog",
+    "button": "Button",
+    "extlink": "External link",
+    "notification": "Notification",
+    "announcement": "Announcement",
+    "local": "Local",
+    "chain": "Chain",
+    "multiTarget": "Multi-target",
+    "operationLog": "Operation logs",
+    "loginLog": "Login logs",
+    "search": "Search",
+    "uploadExcel": "Upload Excel",
+    "clearData": "Clear data",
+    "chooseFile": "Choose file",
+    "parent": "Parent",
+    "time": "Time",
+    "addNotice": "New notice",
+    "transferList": "Transfer tasks",
+    "newTransfer": "New transfer task",
+    "copy": "Copy",
+    "dragUpload": "Drop files here, or",
+    "clickSelect": "click to select",
+    "message": "Message",
+    "dictSelectType": "Select a dictionary type on the left",
+    "dictSelectDesc": "Its data will be shown on the right",
+    "selectAll": "Select all",
+    "sshHost": "SSH Hosts",
+    "searchHost": "Search name / address",
+    "openTerminal": "Open terminal",
+    "testConnection": "Test connection",
+    "noHost": "No hosts",
+    "noHostDesc": "Add an SSH host to start",
+    "doubleClickHint": "Double-click a host to open the terminal",
+    "terminal": "Terminal",
+    "batchExec": "Batch run",
+    "snippets": "Snippets",
+    "noSession": "No active session",
+    "logPath": "Log path (optional), e.g. /var/log/nginx/error.log",
+    "logFollow": "Follow log",
+    "clearScreen": "Clear",
+    "reconnect": "Reconnect",
+    "closeAction": "Close",
+    "send": "Send",
+    "noOutputHint": "(Double-click a host, or select one and click Open terminal)",
+    "cmdPlaceholder": "Type a command and press Enter (↑/↓ history)",
+    "commonCommands": "Common commands",
+    "params": {
+      "groupTitle": "Parameter groups",
+      "brand": "Branding",
+      "siteInfo": "Site info",
+      "externalLinks": "External links",
+      "security": "Access security",
+      "demoEnv": "Demo environment",
+      "enable": "Enabled",
+      "disable": "Disabled",
+      "noIp": "No IPs",
+      "ipPlaceholder": "Enter an IP address",
+      "add": "Add",
+      "ipLookupOn": "Resolve client IP location locally from the built-in database for logging",
+      "ipLookupOff": "IP lookup is off; login location records intranet / unresolved only"
+    },
+    "aiConfig": {
+      "guide": "Choose a model, enter the endpoint and key, then test manually. Knowledge and MCP are optional.",
+      "chat": "Chat",
+      "knowledge": "Knowledge",
+      "mcp": "MCP",
+      "configured": "Configured (untested)",
+      "missing": "Missing",
+      "unknown": "Unknown",
+      "untested": "Untested",
+      "testFailed": "Test failed. Check the endpoint, key and model.",
+      "noAccess": "You cannot view model settings.",
+      "title": "Configuration",
+      "loading": "Loading...",
+      "current": "In use",
+      "restore": "Restore defaults",
+      "configuredModels": "Configured models",
+      "countUnit": "",
+      "emptyTitle": "Add your first AI model",
+      "emptyDesc": "Works with OpenAI, DeepSeek, Ollama and any OpenAI-compatible service",
+      "addNow": "Add now",
+      "inUse": "In use",
+      "addModel": "Add model",
+      "editModel": "Edit model",
+      "newModel": "New model",
+      "configName": "Config name",
+      "modelId": "Model ID",
+      "fetchModels": "Fetch models",
+      "testConnection": "Test connection",
+      "cancel": "Cancel",
+      "save": "Save",
+      "addAndUse": "Add and use",
+      "preset": "Presets",
+      "expand": "Expand",
+      "hintEdit": "Edit",
+      "hintDelete": "Delete",
+      "addedAt": "Added",
+      "namePlaceholder": "e.g. Daily chat / Code assistant",
+      "presetLabel": "Presets",
+      "modelPlaceholder": "e.g. gpt-4o-mini / deepseek-chat",
+      "creativityTip": "Higher is more creative; 0 is more deterministic",
+      "needBase": "Fill in Base URL and API Key first",
+      "fetched": "Fetched {n} models; click a tag to fill",
+      "noModels": "The API returned no models",
+      "needAll": "Fill in Base URL, API Key and Model ID first",
+      "connected": "Connected, round trip {ms} ms",
+      "needName": "Enter a config name",
+      "needBaseUrl": "Enter a Base URL",
+      "needHttp": "Must start with http:// or https://",
+      "needKey": "Enter an API Key",
+      "keySavedPlaceholder": "Saved — leave blank to keep it",
+      "keySavedHint": "The saved key is hidden for security. Leave this blank to keep using it.",
+      "needModel": "Enter a Model ID",
+      "needTemp": "Set a temperature",
+      "systemDefault": "System default",
+      "loadFailed": "Failed to load model configs",
+      "saved": "Saved",
+      "added": "Added and enabled",
+      "saveFailed": "Save failed",
+      "switchFailed": "Switch failed",
+      "opFailed": "Operation failed",
+      "deleteConfirm": "Delete model \"{name}\"? This cannot be undone",
+      "deleted": "Deleted",
+      "deleteFailed": "Delete failed",
+      "copied": "Copied to clipboard",
+      "copyFailed": "Copy failed",
+      "presetOpenai": "OpenAI official",
+      "presetQwen": "Qwen",
+      "presetMoonshot": "Moonshot",
+      "presetZhipu": "Zhipu GLM",
+      "presetOllama": "Ollama (local)",
+      "provider": "Provider"
+    },
+    "switchLanguage": "Switch language",
+    "enable": "Enable",
+    "disable": "Disable"
+  },
+  "search": {
+    "placeholder": "Search page",
+    "historyTitle": "Search history",
+    "switchKeydown": "Navigate",
+    "selectKeydown": "Select",
+    "exitKeydown": "Close"
+  },
+  "setting": {
+    "title": "Interface settings",
+    "menuType": {
+      "title": "Menu Layout",
+      "list": [
+        "Vertical",
+        "Horizontal",
+        "Mixed",
+        "Dual"
+      ]
+    },
+    "theme": {
+      "title": "Theme Style",
+      "list": [
+        "Light",
+        "Dark",
+        "System"
+      ]
+    },
+    "menu": {
+      "title": "Menu Style"
+    },
+    "color": {
+      "title": "Theme Color"
+    },
+    "box": {
+      "title": "Box Style",
+      "list": [
+        "Border",
+        "Shadow"
+      ]
+    },
+    "container": {
+      "title": "Container Width",
+      "list": [
+        "Full",
+        "Boxed"
+      ]
+    },
+    "basics": {
+      "title": "Basic Config",
+      "list": {
+        "multiTab": "Show work tab",
+        "accordion": "Sidebar opens accordion",
+        "collapseSidebar": "Show sidebar button",
+        "reloadPage": "Show reload page button",
+        "breadcrumb": "Show crumb navigation",
+        "language": "Show multilingual selection",
+        "menuSearch": "Show global menu search",
+        "fullscreenTool": "Show fullscreen toggle",
+        "layoutSize": "Show component size selector",
+        "notificationTool": "Show notification entry",
+        "progressBar": "Show top progress bar",
+        "weakMode": "Color Weakness Mode",
+        "watermark": "Global watermark",
+        "appLogo": "Show app logo & system title",
+        "loginGuide": "Show onboarding guide after login",
+        "grayMode": "Grayscale mode",
+        "aiAssistant": "Enable AI assistant entry",
+        "menuWidth": "Menu width",
+        "tabStyle": "Tab style",
+        "pageTransition": "Page animation",
+        "borderRadius": "Custom radius"
+      }
+    },
+    "tabStyle": {
+      "default": "Pill",
+      "card": "Card",
+      "google": "Chrome"
+    },
+    "transition": {
+      "list": {
+        "none": "None",
+        "fade": "Fade",
+        "slideLeft": "Slide Left",
+        "slideBottom": "Slide Bottom",
+        "slideTop": "Slide Top"
+      }
+    },
+    "actions": {
+      "resetConfig": "Reset Config",
+      "copyConfig": "Copy Config",
+      "copySuccess": "Configuration copied to clipboard, paste it into src/config/setting.ts file",
+      "copyFailed": "Copy failed, please try again",
+      "resetFailed": "Reset failed, please refresh the page and try again"
+    }
+  },
+  "settings": {
+    "menuType": {
+      "title": "Menu Layout",
+      "list": [
+        "Vertical",
+        "Horizontal",
+        "Mixed",
+        "Dual"
+      ]
+    },
+    "theme": {
+      "title": "Theme Style",
+      "list": [
+        "Light",
+        "Dark",
+        "System"
+      ]
+    },
+    "menu": {
+      "title": "Menu Style"
+    },
+    "color": {
+      "title": "Theme Color"
+    },
+    "box": {
+      "title": "Box Style",
+      "list": [
+        "Border",
+        "Shadow"
+      ]
+    },
+    "container": {
+      "title": "Container Width",
+      "list": [
+        "Full",
+        "Boxed"
+      ]
+    },
+    "basics": {
+      "title": "Basic Config",
+      "list": {
+        "multiTab": "Show work tab",
+        "accordion": "Sidebar opens accordion",
+        "collapseSidebar": "Show sidebar button",
+        "reloadPage": "Show reload page button",
+        "breadcrumb": "Show crumb navigation",
+        "language": "Show multilingual selection",
+        "progressBar": "Show top progress bar",
+        "weakMode": "Color Weakness Mode",
+        "watermark": "Global watermark",
+        "appLogo": "Show app logo & system title",
+        "loginGuide": "Show onboarding guide after login",
+        "grayMode": "Grayscale mode",
+        "aiAssistant": "Enable AI assistant entry",
+        "menuWidth": "Menu width",
+        "tabStyle": "Tab style",
+        "pageTransition": "Page animation",
+        "borderRadius": "Custom radius"
+      }
+    },
+    "tabStyle": {
+      "default": "Pill",
+      "card": "Card",
+      "google": "Chrome"
+    },
+    "transition": {
+      "list": {
+        "none": "None",
+        "fade": "Fade",
+        "slideLeft": "Slide Left",
+        "slideBottom": "Slide Bottom",
+        "slideTop": "Slide Top"
+      }
+    },
+    "actions": {
+      "resetConfig": "Reset Config",
+      "copyConfig": "Copy Config",
+      "copySuccess": "Configuration copied to clipboard, paste it into src/config/setting.ts file",
+      "copyFailed": "Copy failed, please try again",
+      "resetFailed": "Reset failed, please refresh the page and try again"
+    },
+    "project": "Project Settings",
+    "themeSetting": "Theme Settings",
+    "themeColor": "Theme Color",
+    "themeColorTip": "Theme Color",
+    "customColor": "Custom Color",
+    "darkMode": "Dark Mode",
+    "layoutSetting": "Layout Settings",
+    "sidebarColorScheme": "Sidebar Color Scheme",
+    "showTagsView": "Show Tags View",
+    "showAppLogo": "Show App Logo",
+    "showWatermark": "Show Watermark",
+    "grayMode": "Gray Mode",
+    "userEnableAi": "Enable AI Assistant",
+    "pageSwitchingAnimation": "Page Switching Animation",
+    "showDesktopTools": "Tools Settings",
+    "showMenuSearch": "Show Menu Search",
+    "showFullscreen": "Show Fullscreen Toggle",
+    "showSizeSelect": "Show Layout Size",
+    "showLangSelect": "Show Language Select",
+    "showNotification": "Show Notification",
+    "classicBlue": "Classic Blue",
+    "minimalWhite": "Minimal White",
+    "leftLayout": "Left Mode",
+    "topLayout": "Top Mode",
+    "mixLayout": "Mix Mode",
+    "configManagement": "Config Management",
+    "copyConfigDescription": "Generate current settings code and copy to clipboard, then merge into src/config/setting.ts",
+    "resetConfigDescription": "Restore all settings to system default values",
+    "systemTheme": "System Theme",
+    "showGuide": "Show Guide",
+    "showSettings": "Show Settings",
+    "interface": "Interface",
+    "navigation": "Navigation",
+    "copySuccess": "Copy Success",
+    "resetSuccess": "Reset Success",
+    "none": "None",
+    "fade": "Fade",
+    "fade-slide": "Fade Slide",
+    "fade-scale": "Fade Scale",
+    "slide-left-right": "Slide Left Right",
+    "zoom-in-out": "Zoom In Out",
+    "slide-up-down": "Slide Up Down",
+    "bounce": "Bounce"
+  },
+  "notice": {
+    "title": "Notice",
+    "btnRead": "Mark as read",
+    "bar": [
+      "Notice",
+      "Message",
+      "Todo"
+    ],
+    "empty": "No notifications",
+    "text": [
+      "No"
+    ],
+    "viewAll": "View all"
+  },
+  "worktab": {
+    "scrollLeft": "Scroll tabs left",
+    "scrollRight": "Scroll tabs right",
+    "menuMore": "Tab menu",
+    "refreshCacheDone": "Cache refreshed and page reloaded",
+    "refreshCacheFail": "Failed to refresh cache",
+    "btn": {
+      "refresh": "Refresh",
+      "fixed": "Fixed",
+      "unfixed": "Unfixed",
+      "closeCurrent": "Close current",
+      "closeLeft": "Close left",
+      "closeRight": "Close right",
+      "closeOther": "Close other",
+      "closeAll": "Close all"
+    }
+  },
+  "login": {
+    "leftView": {
+      "title": "A backend system of beauty and efficiency",
+      "subTitle": "Provide secure, efficient, and scalable management solutions to help enterprises digitalize and grow their businesses."
+    },
+    "title": "Welcome back 👋",
+    "subTitle": "Enter your account details to start managing your project",
+    "versionLabel": "Version",
+    "quickSelectAccount": "Quick select account",
+    "roles": {
+      "super": "Super Admin",
+      "admin": "Admin",
+      "user": "User"
+    },
+    "placeholder": {
+      "username": "Please enter account",
+      "password": "Please enter password",
+      "email": "Please enter email",
+      "slider": "Please slide to verify"
+    },
+    "email": {
+      "required": "Please enter email",
+      "invalid": "Invalid email format"
+    },
+    "sliderText": "Please slide to verify",
+    "sliderSuccessText": "Verification successful",
+    "rememberPwd": "Remember password",
+    "forgetPwd": "Forgot password",
+    "btnText": "Login",
+    "backLoginBtnText": "Back to Login",
+    "noAccount": "No account yet?",
+    "register": "Register",
+    "success": {
+      "title": "Login successful",
+      "message": "Welcome back"
+    },
+    "themeToggle": "Theme Switch",
+    "languageToggle": "Language Switch",
+    "dark": "Dark",
+    "light": "Light",
+    "auto": "Auto",
+    "newPassword": "Please enter new Password",
+    "captchaCode": "Please enter Verify Code",
+    "captchaClickHint": "Click to refresh captcha",
+    "capsLock": "Caps Lock is On",
+    "message": {
+      "username": {
+        "required": "Please enter Username"
+      },
+      "password": {
+        "required": "Please enter Password",
+        "currentRequired": "Please enter your current password",
+        "min": "The password cannot be less than 6 characters",
+        "confirm": "Please confirm the password again",
+        "inconformity": "The two password entries are inconsistent"
+      },
+      "captchaCode": {
+        "required": "Please enter Verify Code"
+      },
+      "mobile": {
+        "required": "Please enter mobile number",
+        "invalid": "Invalid mobile number format",
+        "exist": "Mobile number already exists"
+      },
+      "email": {
+        "required": "Please enter email",
+        "invalid": "Invalid email format",
+        "exist": "Email already exists"
+      },
+      "name": {
+        "required": "Please enter account",
+        "invalid": "Invalid account format",
+        "min": "Account cannot be less than 2 characters"
+      },
+      "agree": {
+        "required": "Please agree to the User Agreement"
+      }
+    },
+    "resetPassword": "Reset password",
+    "thinkOfPasswd": "Remember your password?",
+    "agree": "I have read and agree to the",
+    "userAgreement": "User Agreement",
+    "haveAccount": "Already have an account?",
+    "noAccountText": "Don't have an account?",
+    "quickFill": "Quick fill",
+    "quickLoginTip": "Click user avatar to login quickly",
+    "selectUser": "Select a user",
+    "reg": "Register",
+    "panelAlign": {
+      "label": "Column layout",
+      "left": "Wide illustration",
+      "center": "Balanced",
+      "right": "Wide form"
+    },
+    "puzzleText": "Drag the slider to complete the puzzle",
+    "puzzleRefresh": "Refresh",
+    "puzzleEntry": "Click to complete the puzzle",
+    "puzzleTitle": "Drag the slider to fit the piece into the gap"
+  },
+  "loginForm": {
+    "remember": "Remember me"
+  },
+  "forgetPassword": {
+    "title": "Forgot password?",
+    "subTitle": "Enter your username and set a new password",
+    "placeholder": "Please enter your email",
+    "submitBtnText": "Submit",
+    "backBtnText": "Back"
+  },
+  "register": {
+    "title": "Create account",
+    "subTitle": "Welcome to join us, please fill in the following information to complete the registration",
+    "placeholder": {
+      "username": "Please enter account",
+      "password": "Please enter password",
+      "confirmPassword": "Please enter password again",
+      "name": "Please enter nickname"
+    },
+    "rule": {
+      "confirmPasswordRequired": "Please enter your password again",
+      "passwordMismatch": "The two passwords are inconsistent!",
+      "usernameLength": "Length is 3 to 20 characters",
+      "passwordLength": "Password length cannot be less than 6 digits",
+      "agreementRequired": "Please agree to privacy policy"
+    },
+    "agreeText": "I agree",
+    "privacyPolicy": "Privacy policy",
+    "submitBtnText": "Register",
+    "hasAccount": "Already have an account?",
+    "toLogin": "To login"
+  },
+  "greeting": {
+    "dawn": "Good morning!",
+    "morning": "Good morning!",
+    "afternoon": "Good afternoon!",
+    "evening": "Good evening!"
+  },
+  "exceptionPage": {
+    "401": "Sorry, you don't have permission to access this page.",
+    "403": "Sorry, you do not have permission to access this page",
+    "404": "Sorry, the page you are trying to access does not exist",
+    "500": "Sorry, there was an error on the server",
+    "gohome": "Go Home",
+    "noPermission": "Sorry, you don't have permission to access this page.",
+    "pageError": "Sorry, the page you visited does not exist.",
+    "networkError": "Sorry, the server reported an error.",
+    "returnToHome": "Return to home"
+  },
+  "menus": {
+    "login": {
+      "title": "Login"
+    },
+    "register": {
+      "title": "Register"
+    },
+    "forgetPassword": {
+      "title": "Forget Password"
+    },
+    "outside": {
+      "title": "Outside"
+    },
+    "home": {
+      "title": "Home"
+    },
+    "workplace": {
+      "title": "Server Monitor"
+    },
+    "fachat": {
+      "title": "Fachat"
+    },
+    "changelog": {
+      "title": "Release notes"
+    },
+    "dashboard": {
+      "title": "Monitoring",
+      "workplace": "Server Monitor",
+      "analysis": "Online Users",
+      "visualization": "3D Visualization",
+      "pricing": "Pricing",
+      "tutorial": "User manual",
+      "cache": "Cache Monitor"
+    },
+    "article": {
+      "title": "Article",
+      "articleList": "Article List",
+      "articleDetail": "Article Detail",
+      "comment": "Comment",
+      "articlePublish": "Article Publish"
+    },
+    "exception": {
+      "title": "Exception",
+      "forbidden": "403",
+      "notFound": "404",
+      "serverError": "500"
+    },
+    "system": {
+      "title": "Template System",
+      "user": "User Manage",
+      "role": "Role Manage",
+      "userCenter": "User Center",
+      "menu": "Menu Manage",
+      "nested": "Nested Menu",
+      "menu1": "Menu 1",
+      "menu2": "Menu 2",
+      "menu21": "Menu 2-1",
+      "menu3": "Menu 3",
+      "menu31": "Menu 3-1",
+      "menu32": "Menu 3-2",
+      "menu321": "Menu 3-2-1"
+    },
+    "safeguard": {
+      "title": "Safeguard",
+      "server": "Server"
+    },
+    "plan": {
+      "title": "Version Plan",
+      "log": "Change Log"
+    },
+    "help": {
+      "title": "Help Center",
+      "document": "Document",
+      "liteVersion": "Lite Version",
+      "oldVersion": "v2.6.1 Version"
+    }
+  },
+  "table": {
+    "searchBar": {
+      "reset": "Reset",
+      "search": "Search",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "searchInputPlaceholder": "Please enter",
+      "searchSelectPlaceholder": "Please select",
+      "searchTooltip": "Ctrl+Enter to search",
+      "resetTooltip": "Clear all filters"
+    },
+    "form": {
+      "reset": "Reset",
+      "submit": "Submit",
+      "submitAndContinue": "Submit & Continue",
+      "submitAndClose": "Submit & Close"
+    },
+    "selection": "Select",
+    "batchDelete": "Batch Delete ({count})",
+    "sizeOptions": {
+      "small": "Compact",
+      "default": "Default",
+      "large": "Loose"
+    },
+    "column": {
+      "selection": "Select",
+      "expand": "Expand",
+      "index": "Index"
+    },
+    "zebra": "Zebra",
+    "border": "Border",
+    "headerBackground": "Header BG",
+    "highlightCurrentRow": "Highlight Row",
+    "toolbar": {
+      "hideSearch": "Hide search area",
+      "showSearch": "Show search area",
+      "enableRowDrag": "Enable row drag sort (current page)",
+      "disableRowDrag": "Disable row drag sort",
+      "fullscreen": "Fullscreen",
+      "exitFullscreen": "Exit fullscreen",
+      "columns": "Columns",
+      "reset": "Reset",
+      "settings": "Table settings"
+    }
+  },
+  "navbar": {
+    "dashboard": "Dashboard",
+    "logout": "Logout",
+    "document": "Document",
+    "gitee": "Gitee",
+    "profile": "User Profile",
+    "config": "Config Center",
+    "tour": "Project Tour",
+    "refresh": "Refresh",
+    "close": "Close",
+    "closeLeft": "Close Left",
+    "closeRight": "Close Right",
+    "closeOther": "Close Other",
+    "closeAll": "Close All",
+    "refreshCache": "Refresh Cache"
+  },
+  "route": {
+    "dashboard": "Dashboard",
+    "document": "Document",
+    "消息中心": "Message Center"
+  },
+  "sizeSelect": {
+    "tooltip": "Layout Size",
+    "default": "Default",
+    "large": "Large",
+    "small": "Small",
+    "message": {
+      "success": "Switch Layout Size Successful!"
+    }
+  },
+  "langSelect": {
+    "message": {
+      "success": "Switch Language Successful!"
+    }
+  },
+  "error": {
+    "noPermission": "Sorry, you don't have permission to access this page.",
+    "pageError": "Sorry, the page you visited does not exist.",
+    "networkError": "Sorry, the server reported an error.",
+    "returnToHome": "Return to home"
+  },
+  "messageCenter": {
+    "title": "Message Center",
+    "subtitle": "Approval notifications, results, announcements, and notices are all here",
+    "unreadCount": "{count} unread",
+    "totalCount": "{count} total",
+    "all": "All messages",
+    "unread": "Unread",
+    "allShort": "All",
+    "unreadShort": "Unread",
+    "allTypes": "All types",
+    "scopeFilter": "Read status",
+    "listLabel": "Message list",
+    "readerLabel": "Message details",
+    "detailTitle": "Message details",
+    "noContent": "This message has no content",
+    "openLink": "Open related page",
+    "selectToRead": "Select a message to start reading",
+    "selectHint": "Switch messages in the list. Unread messages are marked as read when opened.",
+    "markReadFailed": "Could not mark as read. Please try again.",
+    "emptyUnread": "You're all caught up",
+    "emptyUnreadDesc": "There are no unread messages right now",
+    "emptyFiltered": "No messages match these filters",
+    "emptyFilteredDesc": "Try another message type or view all messages",
+    "unreadWithCount": "Unread ({count})",
+    "markAllRead": "Mark all as read",
+    "soundEnable": "Turn on new message sound",
+    "soundDisable": "Turn off new message sound",
+    "markRead": "Mark as read",
+    "empty": "No messages",
+    "emptyDesc": "Approvals, workflow results, announcements, and notices will appear here",
+    "loadFailed": "Failed to load messages. Please try again.",
+    "retry": "Reload",
+    "view": "View",
+    "viewAllMessages": "View all messages",
+    "close": "Close",
+    "markAllSuccess": "All messages marked as read",
+    "typeFilter": "Message type",
+    "types": {
+      "workflow_approval": "Pending approval",
+      "workflow_result": "Workflow result",
+      "system": "System",
+      "notice": "Notice",
+      "announcement": "Announcement"
+    },
+    "read": "Read"
+  },
+  "approvalCenter": {
+    "tabsLabel": "Request categories",
+    "create": "New request",
+    "createDialogTitle": "New approval request",
+    "createTip": "Fill in the details for the request type you select. It will be routed to the approvers after submission.",
+    "tabs": {
+      "mine": "My requests",
+      "pending": "Awaiting my approval",
+      "pendingWithCount": "Awaiting my approval ({count})",
+      "handled": "Handled by me",
+      "all": "All requests"
+    },
+    "actions": {
+      "detail": "Details",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Withdraw",
+      "retry": "Retry",
+      "download": "Download"
+    },
+    "columns": {
+      "title": "Title",
+      "type": "Type",
+      "applicant": "Applicant",
+      "status": "Status",
+      "progress": "Progress",
+      "createdTime": "Created",
+      "operation": "Actions"
+    },
+    "status": {
+      "pending": "Pending",
+      "executing": "In progress",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Withdrawn",
+      "invalid": "Expired",
+      "execution_failed": "Execution failed"
+    },
+    "events": {
+      "submitted": "Request submitted",
+      "approved": "Step approved",
+      "rejected": "Request rejected",
+      "cancelled": "Request withdrawn",
+      "executed": "Execution succeeded",
+      "execution_failed": "Execution failed",
+      "invalid": "Request invalidated",
+      "retried": "Execution retried"
+    },
+    "empty": "No approval requests",
+    "emptyDesc": "There are no requests in this category. Switch categories or start a new request.",
+    "close": "Close",
+    "loadFailed": "Failed to load approvals. Please try again.",
+    "detail": {
+      "title": "Approval details",
+      "type": "Type",
+      "applicant": "Applicant",
+      "status": "Status",
+      "submitTime": "Submitted",
+      "currentProgress": "Current step",
+      "summary": "Summary",
+      "content": "Request content",
+      "rawData": "View raw data",
+      "steps": "Approval steps",
+      "events": "Approval history",
+      "candidateCount": "{count} candidate(s)",
+      "handler": "Handler: {name}",
+      "comment": "Comment: {comment}",
+      "system": "System",
+      "noEvents": "No approval history yet",
+      "noSteps": "No approval steps yet"
+    },
+    "form": {
+      "templateType": "Approval type",
+      "role": "Requested roles",
+      "rolePlaceholder": "Select roles",
+      "actionType": "Action type",
+      "userExport": "Export user data",
+      "forceOffline": "Force user offline",
+      "targetUser": "Target user",
+      "targetUserPlaceholder": "Select a user",
+      "keyword": "Filter keyword",
+      "keywordPlaceholder": "Optional: name or username",
+      "targetType": "Target type",
+      "orchestration": "Orchestration",
+      "cronNode": "Scheduled node",
+      "target": "Target to publish",
+      "targetPlaceholder": "Select a disabled target",
+      "reason": "Reason",
+      "reasonPlaceholder": "Describe why you need this"
+    },
+    "messages": {
+      "reasonRequired": "Please enter a reason",
+      "roleRequired": "Please select at least one requested role",
+      "userRequired": "Please select a target user",
+      "targetRequired": "Please select a target to publish",
+      "created": "Request submitted",
+      "approveConfirm": "Approve the current approval step?",
+      "approveTitle": "Approve request",
+      "approvePlaceholder": "Approval comment (optional)",
+      "approved": "Approval completed",
+      "rejectPrompt": "Please enter a rejection comment",
+      "rejectTitle": "Reject request",
+      "rejectPlaceholder": "Rejection comment (required)",
+      "rejectRequired": "A rejection comment is required",
+      "rejected": "Request rejected",
+      "cancelConfirm": "Withdraw “{title}”?",
+      "cancelTitle": "Withdraw request",
+      "cancelled": "Request withdrawn",
+      "retryConfirm": "Retry the execution of “{title}”?",
+      "retryTitle": "Retry execution",
+      "retried": "Execution restarted"
+    }
+  },
+  "workflowWorkbench": {
+    "undo": "Undo",
+    "redo": "Redo",
+    "undoTitle": "Undo (Ctrl/⌘ + Z)",
+    "redoTitle": "Redo (Ctrl/⌘ + Shift + Z or Ctrl + Y)",
+    "minimap": "Minimap",
+    "toggleMinimap": "Show / hide minimap",
+    "minimapAria": "Workflow minimap",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitView": "Fit view",
+    "lockCanvas": "Lock canvas interactions",
+    "unlockCanvas": "Unlock canvas interactions",
+    "connectionHint": "Drag nodes to move them; drag handles to connect",
+    "nodesLabel": "nodes",
+    "edgesLabel": "edges",
+    "emptyTitle": "Drag your first node here",
+    "emptyHint": "Start with the Start node and connect tasks into a runnable flow.",
+    "duration": "Duration {ms} ms",
+    "connection": {
+      "self": "A node cannot connect to itself",
+      "conditionHandle": "Drag from the Yes/No handle of a condition node",
+      "duplicate": "This connection already exists",
+      "cycle": "Connections cannot form a loop; a workflow must be acyclic"
+    },
+    "status": {
+      "pending": "Queued",
+      "running": "Running",
+      "success": "Succeeded",
+      "failed": "Failed",
+      "skipped": "Skipped"
+    }
+  }
+}

@@ -1,90 +1,254 @@
+import { defineConfig, loadEnv } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { type ConfigEnv, type UserConfig, loadEnv, defineConfig } from "vite";
-
-import AutoImport from "unplugin-auto-import/vite";
+import autoprefixer from "autoprefixer";
+import path from "node:path";
+import { fileURLToPath } from "url";
+import vueDevTools from "vite-plugin-vue-devtools";
+import viteCompression from "vite-plugin-compression";
 import Components from "unplugin-vue-components/vite";
+import AutoImport from "unplugin-auto-import/vite";
+import ElementPlus from "unplugin-element-plus/vite";
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
-
-import UnoCSS from "unocss/vite";
-import { resolve } from "path";
+import tailwindcss from "@tailwindcss/vite";
+import vitePluginStart from "./build/vitePluginStart";
+import Icons from "unplugin-icons/vite";
+import IconsResolver from "unplugin-icons/resolver";
 import { name, version, engines, dependencies, devDependencies } from "./package.json";
 
-// 平台的名称、版本、运行所需的 node 版本、依赖、构建时间的类型提示
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 const __APP_INFO__ = {
   pkg: { name, version, engines, dependencies, devDependencies },
   buildTimestamp: Date.now(),
 };
 
-const pathSrc = resolve(__dirname, "src");
+export default ({ mode }: { mode: string }) => {
+  const root = process.cwd();
+  const env = loadEnv(mode, root);
+  /**
+   * 生产分支判定。
+   *
+   * `vite build`（`package.json` 的 `build`）默认 mode 为 `"production"`，
+   * `build:prod` 显式传 `--mode production`；仓库中不存在 `--mode prod` 的脚本。
+   * 历史写法 `mode === "prod"` 与任何实际脚本都不匹配，恒为 false，导致
+   * minify / terserOptions.drop_console / gzip-brotli 预压缩 / 剔除 vue-devtools 全部失效。
+   * `demo` 模式是演示构建，同样启用生产构建的压缩与裁剪优化。
+   * 这里同时接受 `"production"` 与 `"prod"`，兼容两种模式名。
+   */
+  const isProduction = mode === "production" || mode === "prod" || mode === "demo";
 
-// Vite配置  https://cn.vitejs.dev/config
-export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
-  const env = loadEnv(mode, process.cwd());
-  const isProduction = mode === "production";
-
-  return {
-    base: "/web",
-    resolve: {
-      alias: {
-        "@": pathSrc,
-      },
+  return defineConfig({
+    define: {
+      __APP_INFO__: JSON.stringify(__APP_INFO__),
     },
-    css: {
-      preprocessorOptions: {
-        // 定义全局 SCSS 变量
-        scss: {
-          api: "modern-compiler",
-          additionalData: `@use "@/styles/variables.scss" as *;`,
-        },
-      },
-    },
+    base: env.VITE_BASE_URL,
     server: {
       host: true,
-      port: Number(env.VITE_APP_PORT),
+      port: Number(env.VITE_PORT),
       open: true,
       proxy: {
-        // 代理 /dev-api 的请求
         [env.VITE_APP_BASE_API]: {
-          target: env.VITE_API_BASE_URL, // 代理目标地址：https://后端地址
-          secure: false, // 请求是否https
-          changeOrigin: true, // 是否跨域
-          // rewrite: (path: string) => path.replace(new RegExp("^" + env.VITE_APP_BASE_API), ""),
+          target: env.VITE_API_BASE_URL || "http://127.0.0.1:8001",
+          secure: false,
+          changeOrigin: true,
+          ws: true,
+          rewrite: (path: string) => path.replace(new RegExp("^" + env.VITE_APP_BASE_API), ""),
         },
+      },
+    },
+    resolve: {
+      alias: {
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
+        "@views": resolvePath("src/views"),
+        "@imgs": resolvePath("src/assets/images"),
+        "@icons": resolvePath("src/assets/images/svg"),
+        "@utils": resolvePath("src/utils"),
+        "@stores": resolvePath("src/store"),
+        "@plugins": resolvePath("src/plugins"),
+        "@styles": resolvePath("src/styles"),
+        "@api": resolvePath("src/api"),
+        "@fa_imgs": resolvePath("src/assets/fa_imgs"),
+      },
+    },
+    build: {
+      target: "es2024",
+      outDir: "dist",
+      chunkSizeWarningLimit: 4000, // 消除打包大小超过4000kb警告,
+      minify: isProduction ? "terser" : false, // 只在生产环境启用压缩
+      terserOptions: isProduction
+        ? {
+            compress: {
+              keep_infinity: true, // 防止 Infinity 被压缩成 1/0，这可能会导致 Chrome 上的性能问题
+              drop_console: true, // 生产环境去除 console.log, console.warn, console.error 等
+              drop_debugger: true, // 生产环境去除 debugger
+              pure_funcs: ["console.log", "console.info"], // 移除指定的函数调用
+            },
+            format: {
+              // `comments: true` 是「保留全部注释」，与这里想表达的「删除注释」相反：
+              // 它会把第三方与自身源码里的 JSDoc（含示例代码中的 console.log(...)）原样带进产物。
+              // 用 terser 默认的 "some"：删除普通注释，仅保留 @license/@preserve/! 开头的
+              // 版权注释（MIT 等许可证要求保留版权声明，不能一律删干净）。
+              comments: "some",
+            },
+          }
+        : {},
+      rollupOptions: {
+        onwarn(warning, warn) {
+          // @vueuse/core 14.x 的 /* #__PURE__ */ 注释位置 Rollup 无法解析，
+          // Rollup 会自动移除这些注释（见构建日志 "The comment will be removed to avoid issues"）
+          if (warning.message?.includes("@vueuse/core") && warning.message?.includes("#__PURE__")) {
+            return;
+          }
+          warn(warning);
+        },
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return;
+            // 针对大型库进行单独拆分
+            if (id.includes("element-plus")) return "element-plus";
+            if (id.includes("exceljs")) return "exceljs";
+            if (id.includes("@iconify-json")) {
+              const iconSet = id.match(/@iconify-json[/\\]([^/\\]+)/)?.[1];
+              return iconSet ? `iconify-${iconSet}` : "iconify-icons";
+            }
+            if (id.includes("xlsx")) return "xlsx";
+            if (id.includes("dayjs")) return "dayjs";
+            if (
+              id.includes("vue/") ||
+              id.includes("vue-router") ||
+              id.includes("pinia") ||
+              id.includes("vue-i18n") ||
+              id.includes("@vueuse")
+            )
+              return "vue-vendor";
+
+            const module = id
+              .toString()
+              .replace(/^.*[/\\]node_modules[/\\]\.pnpm[/\\][^/\\]+[/\\]node_modules[/\\]/, "")
+              .split("node_modules/")
+              .pop()
+              ?.split("/")[0];
+            if (
+              !module ||
+              [
+                "birpc",
+                "hookable",
+                "tslib",
+                "copy-anything",
+                "danmu.js",
+                "lodash-unified",
+                "perfect-debounce",
+              ].includes(module)
+            )
+              return;
+            return module;
+          },
+          // 用于从入口点创建的块的打包输出格式[name]表示文件名,[hash]表示该文件内容hash值
+          entryFileNames: "js/[name].[hash].js",
+          // 用于命名代码拆分时创建的共享块的输出命名
+          chunkFileNames: "js/[name].[hash].js",
+          // 用于输出静态资源的命名，[ext]表示文件扩展名
+          assetFileNames: (assetInfo: any) => {
+            const info = assetInfo.name.split(".");
+            let extType = info[info.length - 1];
+            if (/\.(mp4|webm|ogg|mp3|wav|flac|aac)(\?.*)?$/i.test(assetInfo.name)) {
+              extType = "media";
+            } else if (/\.(png|jpe?g|gif|svg)(\?.*)?$/.test(assetInfo.name)) {
+              extType = "img";
+            } else if (/\.(woff2?|eot|ttf|otf)(\?.*)?$/i.test(assetInfo.name)) {
+              extType = "fonts";
+            }
+            return `${extType}/[name].[hash].[ext]`;
+          },
+        },
+      },
+      dynamicImportVarsOptions: {
+        warnOnError: true,
+        exclude: [],
+        include: ["src/views/**/*.vue"],
       },
     },
     plugins: [
       vue(),
-      UnoCSS(),
+      vitePluginStart(),
+      tailwindcss(),
       // API 自动导入
       AutoImport({
-        // 导入 Vue 函数，如：ref, reactive, toRef 等
-        imports: ["vue", "@vueuse/core", "pinia", "vue-router", "vue-i18n"],
-        resolvers: [
-          // 导入 Element Plus函数，如：ElMessage, ElMessageBox 等
-          ElementPlusResolver({ importStyle: "sass" }),
+        imports: [
+          "vue",
+          "vue-router",
+          "pinia",
+          "@vueuse/core",
+          "vue-i18n",
+          {
+            axios: [["default", "axios"]],
+          },
+          {
+            "element-plus/es": [
+              "ElScrollbar",
+              "ElInput",
+              "ElMessageBox",
+              "ElNotification",
+              "ElMessage",
+              "ElSwitch",
+              "ElAvatar",
+              "ElButton",
+            ],
+          },
         ],
+        dirs: ["./src/hooks/core"],
+        dts: "src/types/auto-imports.d.ts",
+        resolvers: [
+          ElementPlusResolver(), // 自动导入 Element Plus 组件
+          IconsResolver({}),
+        ], // 自动导入 Element Plus 图标
         eslintrc: {
-          enabled: false,
+          enabled: true,
           filepath: "./.eslintrc-auto-import.json",
           globalsPropValue: true,
         },
         vueTemplate: true,
-        // 导入函数类型声明文件路径 (false:关闭自动生成)
-        dts: "src/types/auto-imports.d.ts",
       }),
       // 组件自动导入
       Components({
-        resolvers: [
-          // 导入 Element Plus 组件
-          ElementPlusResolver({ importStyle: "sass" }),
-        ],
-        // 指定自定义组件位置(默认:src/components)
-        dirs: ["src/components", "src/**/components"],
-        // 导入组件类型声明文件路径 (false:关闭自动生成)
+        dirs: ["src/components", "src/layouts", "src/**/components"],
         dts: "src/types/components.d.ts",
+        resolvers: [
+          ElementPlusResolver(), // 自动导入 Element Plus 组件
+          IconsResolver(), // 自动导入 Element Plus 图标
+        ],
       }),
+      Icons({
+        // 自动安装图标库
+        autoInstall: true,
+      }),
+      ElementPlus({
+        // useSource: false 使用预编译 CSS，减少构建时间和样式按需加载时的依赖优化触发
+        useSource: false,
+      }),
+      // 生产环境：gzip 压缩（兼容性好）
+      ...(isProduction
+        ? [
+            viteCompression({
+              verbose: false,
+              algorithm: "gzip",
+              ext: ".gz",
+              threshold: 10240,
+              deleteOriginFile: false,
+            }),
+            // 生产环境：brotli 压缩（压缩率更高，现代浏览器支持）
+            viteCompression({
+              verbose: false,
+              algorithm: "brotliCompress",
+              ext: ".br",
+              threshold: 10240,
+              deleteOriginFile: false,
+            }),
+          ]
+        : []),
+      /** 仅开发启用：避免生产包体积膨胀与运行期 DevTools 开销 */
+      ...(isProduction ? [] : [vueDevTools()]),
     ],
-    // 预加载项目必需的组件
     optimizeDeps: {
       include: [
         "vue",
@@ -93,19 +257,9 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "pinia",
         "axios",
         "@vueuse/core",
-        "@wangeditor-next/editor-for-vue",
-        "codemirror-editor-vue3",
-        "default-passive-events",
-        "exceljs",
-        "path-to-regexp",
-        "echarts/core",
-        "echarts/renderers",
-        "echarts/charts",
-        "echarts/components",
-        "vue-i18n",
-        "nprogress",
-        "qs",
-        "path-browserify",
+        "vue-json-pretty",
+        "vue-draggable-plus",
+        "element-plus",
         "@element-plus/icons-vue",
         "element-plus/es",
         "element-plus/es/locale/lang/en",
@@ -118,6 +272,7 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "element-plus/es/components/breadcrumb-item/style/index",
         "element-plus/es/components/breadcrumb/style/index",
         "element-plus/es/components/button/style/index",
+        "element-plus/es/components/calendar/style/index",
         "element-plus/es/components/card/style/index",
         "element-plus/es/components/cascader/style/index",
         "element-plus/es/components/checkbox-group/style/index",
@@ -194,78 +349,48 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "element-plus/es/components/result/style/index",
         "element-plus/es/components/checkbox-button/style/index",
         "element-plus/es/components/space/style/index",
+        "exceljs",
+        "nprogress",
+        "qs",
+        "@iconify/iconify",
+        "@iconify/vue",
+        "xlsx",
+        "dompurify",
+        "file-saver",
+        "mitt",
+        "ohash",
+        "pinia-plugin-persistedstate",
       ],
     },
-    // 构建配置
-    build: {
-      chunkSizeWarningLimit: 4000, // 消除打包大小超过4000kb警告
-      minify: isProduction ? "terser" : false, // 只在生产环境启用压缩
-      terserOptions: isProduction
-        ? {
-            compress: {
-              keep_infinity: true, // 防止 Infinity 被压缩成 1/0，这可能会导致 Chrome 上的性能问题
-              drop_console: true, // 生产环境去除 console.log, console.warn, console.error 等
-              drop_debugger: true, // 生产环境去除 debugger
-              pure_funcs: ["console.log", "console.info"], // 移除指定的函数调用
-            },
-            format: {
-              comments: true, // 删除注释
-            },
-          }
-        : {},
-      rollupOptions: {
-        output: {
-          // manualChunks: {
-          //   "vue-i18n": ["vue-i18n"],
-          // },
-          manualChunks(id) {
-            if (id.includes("node_modules")) {
-              // 针对大型库进行单独拆分
-              if (id.includes("echarts")) {
-                return "echarts";
-              }
-              if (id.includes("element-plus")) {
-                return "element-plus";
-              }
-              if (id.includes("@wangeditor-next")) {
-                return "wangeditor";
-              }
-              if (id.includes("codemirror")) {
-                return "codemirror";
-              }
-              if (id.includes("exceljs")) {
-                return "exceljs";
-              }
-
-              // 其他模块保持当前拆分方式
-              const module = id.toString().split("node_modules/")[1].split("/")[0];
-              if (["birpc", "hookable"].includes(module)) return;
-              return module;
-            }
-          },
-          // 用于从入口点创建的块的打包输出格式[name]表示文件名,[hash]表示该文件内容hash值
-          entryFileNames: "js/[name].[hash].js",
-          // 用于命名代码拆分时创建的共享块的输出命名
-          chunkFileNames: "js/[name].[hash].js",
-          // 用于输出静态资源的命名，[ext]表示文件扩展名
-          assetFileNames: (assetInfo: any) => {
-            const info = assetInfo.name.split(".");
-            let extType = info[info.length - 1];
-            // console.log('文件信息', assetInfo.name)
-            if (/\.(mp4|webm|ogg|mp3|wav|flac|aac)(\?.*)?$/i.test(assetInfo.name)) {
-              extType = "media";
-            } else if (/\.(png|jpe?g|gif|svg)(\?.*)?$/.test(assetInfo.name)) {
-              extType = "img";
-            } else if (/\.(woff2?|eot|ttf|otf)(\?.*)?$/i.test(assetInfo.name)) {
-              extType = "fonts";
-            }
-            return `${extType}/[name].[hash].[ext]`;
-          },
+    css: {
+      preprocessorOptions: {
+        // 定义全局 SCSS 变量
+        scss: {
+          additionalData: `
+            // 业务工具 mixin 注入（供 src 内 SCSS 文件直接使用，无需手动引入）。
+            @use "@styles/core/mixin.scss" as *;
+          `,
         },
       },
+      postcss: {
+        plugins: [
+          autoprefixer(),
+          {
+            postcssPlugin: "internal:charset-removal",
+            AtRule: {
+              charset: (atRule: any) => {
+                if (atRule.name === "charset") {
+                  atRule.remove();
+                }
+              },
+            },
+          },
+        ],
+      },
     },
-    define: {
-      __APP_INFO__: JSON.stringify(__APP_INFO__),
-    },
-  };
-});
+  });
+};
+
+function resolvePath(paths: string) {
+  return path.resolve(__dirname, paths);
+}

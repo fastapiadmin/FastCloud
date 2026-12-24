@@ -1,164 +1,192 @@
 import json
 import time
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import Any, TypedDict
 
-from fastapi import Request, Response
+from fastapi import BackgroundTasks, Request, Response
+from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
-from user_agents import parse
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.module_system.auth.schema import AuthSchema
-from app.api.v1.module_system.log.schema import OperationLogCreateSchema
-from app.api.v1.module_system.log.service import OperationLogService
 from app.config.setting import settings
 from app.core.database import async_db_session
-from app.utils.ip_local_util import IpLocalUtil
+from app.core.logger import logger
+from app.utils.ip_local_util import get_client_ip
 
-"""
-在 FastAPI 中，route_class 参数用于自定义路由的行为。
-通过设置 route_class，你可以定义一个自定义的路由类，从而在每个路由处理之前或之后执行特定的操作。
-这对于日志记录、权限验证、性能监控等场景非常有用。
-"""
+_SENSITIVE_KEYS: set[str] = {
+    "password",
+    "passwd",
+    "old_password",
+    "new_password",
+    "confirm_password",
+    "captcha_key",
+    "token",
+    "access_token",
+    "refresh_token",
+    "api_key",
+    "apikey",
+    "secret",
+    "client_secret",
+    "secret_key",
+    "authorization",
+    "private_key",
+    "session",
+    "cookie",
+    "set_cookie",
+    "config_value",
+}
+_SENSITIVE_KEY_SUFFIXES: tuple[str, ...] = (
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "api_key",
+    "apikey",
+    "private_key",
+    "access_key",
+    "cookie",
+    "authorization",
+)
+_REDACTED = "******"
+_LOG_RESPONSE_MAX_LENGTH = 2000
+
+
+def _truncate_log_response(text: str) -> str:
+    """限制操作日志响应体长度，避免大响应整段写入/读取审计表。"""
+    if len(text) <= _LOG_RESPONSE_MAX_LENGTH:
+        return text
+    return f"{text[:_LOG_RESPONSE_MAX_LENGTH]}…（截断，原长 {len(text)}）"
+
+
+def _is_sensitive_key(key: Any) -> bool:
+    """识别常见的敏感键名变体（如 ``X-API-Key``、``clientSecret``）。"""
+    normalized = str(key).strip().lower().replace("-", "_")
+    return normalized in _SENSITIVE_KEYS or normalized.endswith(_SENSITIVE_KEY_SUFFIXES)
+
+
+def _redact_sensitive(obj: Any) -> Any:
+    """递归脱敏 dict/list 中的敏感字段（键名匹配不区分大小写）。"""
+    if isinstance(obj, dict):
+        return {k: (_REDACTED if _is_sensitive_key(k) else _redact_sensitive(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact_sensitive(item) for item in obj]
+    return obj
+
+
+class OperationLogRecord(TypedDict):
+    """操作日志落库记录（字段与 OperationLogModel 对应，定义与消费同处）。"""
+
+    username: str
+    request_path: str
+    request_method: str
+    request_payload: str
+    response_code: int
+    response_json: str
+    process_time: str
+    description: str
+    request_ip: str
+
+
+async def _write_operation_log_async(log_data: OperationLogRecord) -> None:
+    """落库操作日志（BackgroundTask 中执行；失败仅告警，不影响响应）。"""
+    from app.modules.system.log.model import OperationLogModel  # 延迟导入：core 导入期不依赖业务层（守卫不变式 3）
+
+    try:
+        async with async_db_session() as session, session.begin():
+            session.add(OperationLogModel(**log_data))
+    except Exception:
+        logger.exception("操作日志写入失败: path={}", log_data.get("request_path"))
+
+
+async def _write_operation_log_in_session(session: AsyncSession, log_data: OperationLogRecord) -> None:
+    """在当前请求事务内写操作日志（SAVEPOINT 隔离，失败不影响业务事务）。"""
+    from app.modules.system.log.model import OperationLogModel  # 延迟导入：core 导入期不依赖业务层
+
+    try:
+        async with session.begin_nested():
+            session.add(OperationLogModel(**log_data))
+    except Exception:
+        logger.exception("操作日志写入失败: path={}", log_data.get("request_path"))
 
 
 class OperationLogRoute(APIRoute):
-    """操作日志路由装饰器"""
+    """操作日志路由 — 按配置的 HTTP 方法自动记录请求/响应并后台异步写入。"""
 
-    def get_route_handler(
-        self,
-    ) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        """
-        自定义路由处理程序,在每个路由处理之前或之后执行特定的操作。
-
-        参数:
-        - request (Request): FastAPI请求对象。
-
-        返回:
-        - Response: FastAPI响应对象。
-        """
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         original_route_handler = super().get_route_handler()
 
         async def custom_route_handler(request: Request) -> Response:
-            """
-            自定义路由处理程序,在每个路由处理之前或之后执行特定的操作。
-
-            参数:
-            - request (Request): FastAPI请求对象。
-            描述:
-            - 该方法在每个路由处理之前被调用,用于记录操作日志。
-            返回:
-            - Response: FastAPI响应对象。
-            """
-            start_time = time.time()
-            # 请求前的处理
+            start = time.perf_counter()
             response: Response = await original_route_handler(request)
 
-            # 请求后的处理
-            if not settings.OPERATION_LOG_RECORD:
-                return response
             if request.method not in settings.OPERATION_RECORD_METHOD:
                 return response
-            route: APIRoute = request.scope.get("route", None)
-            if route.name in settings.IGNORE_OPERATION_FUNCTION:
+
+            # 删除操作日志后不再记录本次删除操作，避免对同一日志表重复写入。
+            if request.url.path.rstrip("/").endswith("/system/log/operation/delete"):
                 return response
+            route: APIRoute = request.scope.get("route", None)
 
-            user_agent = parse(request.headers.get("user-agent"))
-            payload = b"{}"
-            req_content_type = request.headers.get("Content-Type", "")
-
-            if req_content_type and (
-                req_content_type.startswith((
-                    "multipart/form-data",
-                    "application/x-www-form-urlencoded",
-                ))
-            ):
-                form_data = await request.form()
-                oper_param = "\n".join([f"{k}: {v}" for k, v in form_data.items()])
-                payload = oper_param  # 直接使用字符串格式的参数
-            else:
-                payload = await request.body()
-                path_params = request.path_params
-                oper_param = {}
-
-                # 处理请求体数据
-                if payload:
+            try:
+                oper_param: dict[str, Any] = {}
+                content_type = request.headers.get("Content-Type", "")
+                if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
                     try:
-                        oper_param["body"] = json.loads(payload.decode())
+                        form_data = await request.form()
+                        # 过滤 UploadFile 对象并脱敏凭据字段
+                        oper_param["form"] = {k: (_REDACTED if _is_sensitive_key(k) else v) for k, v in form_data.items() if not hasattr(v, "read")}
+                    except Exception:
+                        oper_param["form"] = {}
+                else:
+                    payload = await request.body()
+                    if payload:
+                        try:
+                            oper_param["body"] = _redact_sensitive(json.loads(payload.decode()))
+                        except (json.JSONDecodeError, UnicodeDecodeError):
+                            oper_param["body"] = f"<非 JSON 请求体，已省略（{len(payload)} 字节）>"
+
+                if request.path_params:
+                    oper_param["path_params"] = dict(request.path_params)
+
+                log_payload = json.dumps(oper_param, ensure_ascii=False)
+                if len(log_payload) > 2000:
+                    log_payload = "请求参数过长"
+
+                is_json = "application/json" in response.headers.get("Content-Type", "")
+                if is_json:
+                    # 响应体同样脱敏：登录/刷新响应含 access_token，明文入库等于 token 泄露
+                    try:
+                        response_data = json.dumps(_redact_sensitive(json.loads(bytes(response.body).decode())), ensure_ascii=False).encode()
                     except (json.JSONDecodeError, UnicodeDecodeError):
-                        oper_param["body"] = payload.decode("utf-8", errors="ignore")
+                        response_data = b"{}"
+                else:
+                    response_data = b"{}"
 
-                # 处理路径参数
-                if path_params:
-                    oper_param["path_params"] = dict(path_params)
-
-                payload = json.dumps(oper_param, ensure_ascii=False)
-
-                # 日志表请求参数字段长度最大为2000，因此在此处判断长度
-                if len(payload) > 2000:
-                    payload = "请求参数过长"
-
-            response_data = (
-                response.body
-                if "application/json" in response.headers.get("Content-Type", "")
-                else b"{}"
-            )
-            process_time = f"{(time.time() - start_time):.2f}s"
-
-            # 获取当前用户ID,如果是登录接口则为空
-            log_type = 1  # 1:登录日志 2:操作日志
-            current_user_id = None
-
-            # 优化：只在操作日志场景下获取current_user_id
-            if "user_id" in request.scope:
-                current_user_id = request.scope.get("user_id")
-                log_type = 2
-
-            request_ip = None
-            x_forwarded_for = request.headers.get("X-Forwarded-For")
-            if x_forwarded_for:
-                # 取第一个 IP 地址，通常为客户端真实 IP
-                request_ip = x_forwarded_for.split(",")[0].strip()
-            else:
-                # 若没有 X-Forwarded-For 头，则使用 request.client.host
-                if request.client:
-                    request_ip = request.client.host
-
-            login_location = await IpLocalUtil.resolve_location_for_log(request_ip)
-
-            # 判断请求是否来自api文档
-            referer = request.headers.get("referer")
-            request_from_swagger = referer and referer.endswith("docs")
-            request_from_redoc = referer and referer.endswith("redoc")
-
-            if request_from_swagger or request_from_redoc:
-                # 如果请求来自api文档，则不记录日志
-                pass
-            else:
-                async with async_db_session() as session:
-                    async with session.begin():
-                        auth = AuthSchema(db=session)
-                        await OperationLogService.create_log_service(
-                            data=OperationLogCreateSchema(
-                                type=log_type,
-                                request_path=request.url.path,
-                                request_method=request.method,
-                                request_payload=payload,
-                                request_ip=request_ip,
-                                login_location=login_location,
-                                request_os=user_agent.os.family,
-                                request_browser=user_agent.browser.family,
-                                response_code=response.status_code,
-                                response_json=response_data.decode()
-                                if isinstance(response_data, (bytes, bytearray))
-                                else str(response_data),
-                                process_time=process_time,
-                                description=route.summary,
-                                created_id=current_user_id,
-                                updated_id=current_user_id,
-                            ),
-                            auth=auth,
-                        )
-
+                log_data: OperationLogRecord = {
+                    "username": str(getattr(getattr(request.state, "ctx", None), "user_username", None) or "unknown"),
+                    "request_path": request.url.path,
+                    "request_method": request.method,
+                    "request_payload": log_payload,
+                    "response_code": response.status_code,
+                    "response_json": _truncate_log_response(bytes(response_data).decode()),
+                    "process_time": f"{(time.perf_counter() - start):.2f}s",
+                    "description": (route.summary or "") if route else "",
+                    "request_ip": get_client_ip(request),
+                }
+                db_session = getattr(request.state, "db_session", None)
+                if isinstance(db_session, AsyncSession) and db_session.in_transaction() and not isinstance(response, StreamingResponse):
+                    # 复用请求事务：与业务同一个 commit，避免第二个连接等锁或日志先于业务提交
+                    await _write_operation_log_in_session(db_session, log_data)
+                else:
+                    # 已无可用请求事务（如显式提前 commit）或流式响应：保留原来的后台任务写法。
+                    # 保留控制器已设置的后台任务，再追加操作日志任务，避免覆盖
+                    background_tasks = BackgroundTasks()
+                    if response.background is not None:
+                        background_tasks.add_task(response.background)
+                    background_tasks.add_task(_write_operation_log_async, log_data)
+                    response.background = background_tasks
+            except Exception:
+                logger.warning("操作日志采集异常: {}", request.url.path, exc_info=True)
             return response
 
         return custom_route_handler

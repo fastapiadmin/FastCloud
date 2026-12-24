@@ -1,0 +1,238 @@
+/**
+ * 静态路由定义
+ *
+ * 静态路由 = 首屏即注册的路由（Layout、登录页、404/500、iframe 占位等），
+ * 不依赖菜单权限，用户未登录时即可访问。
+ *
+ * 动态路由由 `guards.ts` → `RouteRegistry` 在登录后根据不同角色的菜单列表动态 `addRoute`。
+ *
+ * @module router/routes
+ */
+import type { AppRouteRecordRaw } from "@utils";
+import type { AppRouteRecord, RouteMeta } from "@/types/router";
+import { defineComponent, h, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
+import LayoutComponent from "@/layouts/index.vue";
+
+// ──────── IframeRouteManager ────────
+
+/**
+ * iframe 路由管理器（单例）
+ *
+ * 登录后将所有 iframe 路由存入 sessionStorage，F5 刷新后恢复。
+ * IframeView 组件挂载时通过 findByPath 获取 iframe URL。
+ */
+export class IframeRouteManager {
+  private static instance: IframeRouteManager;
+  private iframeRoutes: AppRouteRecord[] = [];
+
+  private constructor() {}
+
+  /** 获取单例实例 */
+  static getInstance(): IframeRouteManager {
+    if (!IframeRouteManager.instance) {
+      IframeRouteManager.instance = new IframeRouteManager();
+    }
+    return IframeRouteManager.instance;
+  }
+
+  /** 记录一个 iframe 路由（去重） */
+  add(route: AppRouteRecord): void {
+    if (!this.iframeRoutes.find((r) => r.path === route.path)) {
+      this.iframeRoutes.push(route);
+    }
+  }
+
+  /** 获取全部 iframe 路由 */
+  getAll(): AppRouteRecord[] {
+    return this.iframeRoutes;
+  }
+
+  /** 按路径查找（IframeView 组件挂载时用） */
+  findByPath(path: string): AppRouteRecord | undefined {
+    return this.iframeRoutes.find((route) => route.path === path);
+  }
+
+  /** 清空所有（退出登录时调用） */
+  clear(): void {
+    this.iframeRoutes = [];
+  }
+
+  /** 存入 sessionStorage（登录后动态路由注册完成时调用） */
+  save(): void {
+    if (this.iframeRoutes.length > 0) {
+      sessionStorage.setItem("iframeRoutes", JSON.stringify(this.iframeRoutes));
+    }
+  }
+
+  /** 从 sessionStorage 恢复（F5 刷新后调用） */
+  load(): void {
+    try {
+      const data = sessionStorage.getItem("iframeRoutes");
+      if (data) {
+        this.iframeRoutes = JSON.parse(data);
+      }
+    } catch (error) {
+      console.error("[IframeRouteManager] 加载 iframe 路由失败:", error);
+      this.iframeRoutes = [];
+    }
+  }
+}
+
+// ──────── 壳层常量 ────────
+
+/** 首页菜单配置（图标、缓存、固定标签） */
+
+export const HOME_MENU_META: RouteMeta = {
+  title: "menus.home.title",
+  icon: "ri:home-smile-2-line",
+  keepAlive: true,
+  fixedTab: true,
+};
+
+// ──────── 路由常量 ────────
+
+/** 动态路由 addRoute 的父级 name（必须和静态路由 / 的 name 一致） */
+export const ROOT_LAYOUT_ROUTE_NAME = "RootLayout" as const;
+
+/** 首页子路由 name（面包屑组件会用） */
+export const HOME_ROUTE_NAME = "Home" as const;
+
+/** 后端菜单中 component: "/index/index" = 使用 Layout 框架 */
+export const ROUTE_COMPONENT_LAYOUT = "/index/index";
+
+/** 登录页的备用 path（守卫判断用） */
+export const ROUTE_PATH_LOGIN_ALT = "/auth/login";
+
+// ──────── IframeView 组件 ────────
+
+/** iframe 子路由的 Vue 组件 —— 从 IframeRouteManager 获取链接，加载时显示 loading */
+export const IframeView = defineComponent({
+  name: "IframeView",
+  setup() {
+    const route = useRoute();
+    const isLoading = ref(true);
+    const iframeUrl = ref("");
+    const iframeRef = ref<HTMLIFrameElement | null>(null);
+
+    onMounted(() => {
+      const iframeRoute = IframeRouteManager.getInstance().findByPath(route.path);
+      iframeUrl.value = iframeRoute?.meta?.link || (route.meta.link as string) || "";
+    });
+
+    const handleIframeLoad = () => {
+      isLoading.value = false;
+    };
+
+    return () =>
+      h("div", { class: "box-border w-full h-full", "v-loading": isLoading.value }, [
+        h("iframe", {
+          ref: iframeRef,
+          src: iframeUrl.value,
+          frameborder: "0",
+          class: "w-full h-full min-h-[calc(100vh-120px)] border-none",
+          onLoad: handleIframeLoad,
+        }),
+      ]);
+  },
+});
+
+// ──────── 静态路由配置 ────────
+
+/**
+ * 静态路由配置（不需要权限就能访问的路由）
+ *
+ * 注意事项：
+ * 1、path、name 不要和动态路由冲突，否则会导致路由冲突无法访问
+ * 2、静态路由不管是否登录都可以访问
+ */
+export const staticRoutes: AppRouteRecordRaw[] = [
+  // 重定向中转页：仅用于强制重新进入目标路由，本身不应出现在菜单和工作标签栏
+  {
+    path: "/redirect",
+    meta: { hidden: true, isHideTab: true },
+    component: LayoutComponent,
+    children: [
+      {
+        path: "/redirect/:path(.*)",
+        component: () => import("@views/redirect/index.vue"),
+      },
+    ],
+  },
+  // 登录页
+  {
+    path: "/login",
+    name: "Login",
+    meta: { hidden: true, isHideTab: true, title: "menus.login.title" },
+    component: () => import("@views/module_system/auth/login/index.vue"),
+  },
+  // 异常页：不在侧栏菜单显示（hidden），也不进入工作标签栏（isHideTab）
+  {
+    path: "/401",
+    name: "401",
+    meta: { hidden: true, isHideTab: true, title: "401" },
+    component: () => import("@views/exception/401/index.vue"),
+  },
+  {
+    path: "/403",
+    name: "403",
+    component: () => import("@views/exception/403/index.vue"),
+    meta: { hidden: true, isHideTab: true, title: "403" },
+  },
+  {
+    path: "/404",
+    name: "404",
+    meta: { hidden: true, isHideTab: true, title: "404" },
+    component: () => import("@views/exception/404/index.vue"),
+  },
+  {
+    path: "/500",
+    name: "500",
+    meta: { hidden: true, isHideTab: true, title: "500" },
+    component: () => import("@views/exception/500/index.vue"),
+  },
+  // 根 Layout：存放壳层路由（home/profile）
+  {
+    path: "/",
+    name: ROOT_LAYOUT_ROUTE_NAME,
+    redirect: "/home",
+    component: LayoutComponent,
+    children: [
+      {
+        path: "home",
+        name: HOME_ROUTE_NAME,
+        component: () => import("@views/dashboard/home/index.vue"),
+        meta: HOME_MENU_META,
+      },
+      // 隐藏的壳层路由：个人中心
+      {
+        path: "fastlink/profile",
+        name: "FastlinkProfile",
+        component: () => import("@views/fastlink/current/profile.vue"),
+        meta: { title: "menus.system.userCenter", icon: "ri:user-line", hidden: true },
+      },
+    ],
+  },
+  // iframe 外部链接
+  {
+    path: "/outside",
+    component: LayoutComponent,
+    name: "Outside",
+    meta: { title: "menus.outside.title" },
+    children: [
+      {
+        path: "/outside/iframe/:path",
+        name: "Iframe",
+        component: IframeView,
+        meta: { title: "iframe" },
+      },
+    ],
+  },
+  // 兜底 404（必须放最后）
+  {
+    path: "/:pathMatch(.*)*",
+    name: "CatchAll404",
+    component: () => import("@views/exception/404/index.vue"),
+    meta: { hidden: true, isHideTab: true, title: "404" },
+  },
+];

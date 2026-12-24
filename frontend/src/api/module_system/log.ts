@@ -1,65 +1,110 @@
-import request from "@/utils/request";
+import { request } from "@utils";
 
-const API_PATH = "/system/log";
+// ==================== 操作日志 ====================
 
-const LogAPI = {
-  listLog(query: LogPageQuery) {
-    return request<ApiResponse<PageResult<LogTable[]>>>({
-      url: `${API_PATH}/list`,
+const OP_API = "/system/log/operation";
+
+const OperationLogAPI = {
+  list(query?: OperationLogPageQuery) {
+    return request<ApiResponse<PageResult<OperationLogTable>>>({
+      url: `${OP_API}/list`,
       method: "get",
       params: query,
     });
   },
 
-  detailLog(query: number) {
-    return request<ApiResponse<LogTable>>({
-      url: `${API_PATH}/detail/${query}`,
+  detail(id: number) {
+    return request<ApiResponse<OperationLogTable>>({
+      url: `${OP_API}/detail/${id}`,
       method: "get",
     });
   },
 
-  deleteLog(body: number[]) {
+  delete(body: number[]) {
     return request<ApiResponse>({
-      url: `${API_PATH}/delete`,
+      url: `${OP_API}/delete`,
       method: "delete",
       data: body,
     });
   },
 
-  exportLog(body: LogPageQuery) {
+  export(query?: OperationLogPageQuery) {
     return request<Blob>({
-      url: `${API_PATH}/export`,
+      url: `${OP_API}/export`,
       method: "post",
-      data: body,
+      data: query,
       responseType: "blob",
     });
   },
 };
 
-export default LogAPI;
+export default OperationLogAPI;
 
-export interface LogPageQuery extends PageQuery {
-  type?: number;
-  request_path?: string;
-  creator_name?: string;
-  created_time?: string[];
-  updated_time?: string[];
-  created_id?: number;
-  updated_id?: number;
-}
-
-export interface LogTable extends BaseType {
-  type?: number; // 1 登录日志 2 操作日志
+export interface OperationLogPageQuery extends PageQuery, UserByQueryParams {
   request_path?: string;
   request_method?: string;
+  username?: string;
+  status?: number;
   request_ip?: string;
-  login_location?: string;
-  request_browser?: string;
-  request_os?: string;
-  response_code?: number;
-  request_payload?: string;
-  response_json?: string;
+}
+
+export interface OperationLogTable {
+  id: number;
+  username: string;
+  status?: number;
+  description?: string;
+  request_path: string;
+  request_method: string;
+  request_payload?: Record<string, unknown> | string;
+  response_code: number;
+  response_json?: Record<string, unknown> | string;
   process_time?: string;
-  created_by?: CommonType;
-  updated_by?: CommonType;
+  created_time?: string;
+  request_ip?: string;
+}
+
+// ==================== 登录日志 ====================
+
+const LOGIN_API = "/system/log/login";
+
+export const LoginLogAPI = {
+  list(query?: LoginLogPageQuery) {
+    return request<ApiResponse<PageResult<LoginLogTable>>>({
+      url: `${LOGIN_API}/list`,
+      method: "get",
+      params: query,
+    });
+  },
+
+  detail(id: number) {
+    return request<ApiResponse<LoginLogTable>>({
+      url: `${LOGIN_API}/detail/${id}`,
+      method: "get",
+    });
+  },
+
+  delete(body: number[]) {
+    return request<ApiResponse>({
+      url: `${LOGIN_API}/delete`,
+      method: "delete",
+      data: body,
+    });
+  },
+};
+
+export interface LoginLogPageQuery extends PageQuery, UserByQueryParams {
+  username?: string;
+  status?: number;
+}
+
+export interface LoginLogTable {
+  id: number;
+  username: string;
+  status: number;
+  login_ip?: string;
+  login_location?: string;
+  request_os?: string;
+  request_browser?: string;
+  msg?: string;
+  created_time?: string;
 }

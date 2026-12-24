@@ -1,8 +1,10 @@
 from datetime import datetime
 
-from rich import get_console
+from rich import box, get_console
 from rich.console import Group
 from rich.panel import Panel
+from rich.rule import Rule
+from rich.table import Table
 from rich.text import Text
 
 from app.config.setting import settings
@@ -10,80 +12,56 @@ from app.config.setting import settings
 console = get_console()
 
 
-def console_run(
-    host: str,
-    port: int,
-    reload: bool,
-    *,
-    database_ready: bool | None = None,
-) -> None:
-    """
-    在终端输出 Rich 面板：服务信息、组件就绪状态与文档链接。
-
-    参数:
-    - host (str): 监听主机。
-    - port (int): 监听端口。
-    - reload (bool): 是否开启热重载。
-    - database_ready (bool | None): 数据库是否就绪。
-
-    返回:
-    - None
-    """
-
+def console_start(host: str, port: int, reload: bool, *, database_ready: bool | None = None) -> None:
+    """在终端输出 Rich 面板：服务信息、SQLite 就绪状态与文档链接。"""
+    env_label = settings.ENVIRONMENT.value if hasattr(settings.ENVIRONMENT, "value") else settings.ENVIRONMENT
     url = f"http://{host}:{port}"
-    base_url = f"{url}{settings.ROOT_PATH}"
-    docs_url = base_url + settings.DOCS_URL
-    redoc_url = base_url + settings.REDOC_URL
+    docs_url = url + settings.DOCS_URL
 
-    # 核心服务信息
-    service_info = Text()
-    service_info.append(f"服务名称 {settings.TITLE} • 优雅 • 简洁 • 高效", style="bold magenta")
-    service_info.append(f"\n当前版本 v{settings.VERSION}", style="bold green")
-    service_info.append(f"\n服务地址 {url}", style="bold blue")
-    service_info.append(
-        f"\n重载配置: {'✅ 启动' if reload else '❌ 关闭'}",
-        style="bold red",
-    )
-    service_info.append(
-        f"\n调试模式: {'✅ 启动' if settings.DEBUG else '❌ 关闭'}",
-        style="bold yellow",
-    )
-    service_info.append(
-        f"\n{settings.DATABASE_TYPE}: {'✅ 启动' if database_ready else '❌ 关闭'}",
-        style="bold italic",
-    )
+    title_text = Text(f"\n{settings.TITLE} v{settings.VERSION}", style="bold green")
 
-    docs_info = Text()
-    docs_info.append("📖 文档", style="bold magenta")
-    docs_info.append(f"\n🔗 Swagger: {docs_url}", style="blue link")
-    docs_info.append(f"\n🔗 ReDoc: {redoc_url}", style="blue link")
+    info_grid = Table.grid(padding=(0, 1))
+    info_grid.add_column(justify="right")
+    info_grid.add_column()
+    info_grid.add_row("服务地址", url, style="bold blue")
+    info_grid.add_row("运行环境", env_label, style="bold yellow")
+    info_grid.add_row("重载配置", "✅ 启动" if reload else "❌ 关闭")
+
+    status_grid = Table.grid(padding=(0, 1))
+    status_grid.add_column(justify="right")
+    status_grid.add_column()
+    status_grid.add_row("SQLite", "✅ 就绪" if database_ready else "❌ 失败")
+
+    docs_grid = Table.grid(padding=(0, 1))
+    docs_grid.add_column(justify="right")
+    docs_grid.add_column()
+    docs_grid.add_row("Swagger", Text(docs_url, style=f"blue link {docs_url}"))
 
     final_content = Group(
-        service_info,
-        "\n" + "─" * 40,
-        docs_info,
+        title_text,
+        info_grid,
+        Rule(style="dim"),
+        status_grid,
+        Rule(style="dim"),
+        docs_grid,
     )
 
     result = Panel(
         renderable=final_content,
-        title="[bold purple]🚀 服务启动完成[/]",
+        title=f"[bold purple]🚀 {settings.TITLE} v{settings.VERSION}[/]",
         border_style="green",
-        padding=(1, 2),
+        box=box.HEAVY,
+        padding=(0, 2),
     )
 
     console.print(result)
 
 
-def console_close() -> None:
-    """
-    在终端输出服务关闭提示面板。
-
-    返回:
-    - None
-    """
+def console_end() -> None:
+    """在终端输出服务关闭提示面板。"""
     shutdown_content = Text()
     shutdown_content.append("🛑 ", style="bold red")
-    shutdown_content.append("FastCloud 服务关闭")
+    shutdown_content.append(f"{settings.TITLE} 服务关闭")
     shutdown_content.append(f"\n⏰ {datetime.now().strftime('%H:%M:%S')}")
     shutdown_content.append("\n👋 感谢使用！", style="dim")
 

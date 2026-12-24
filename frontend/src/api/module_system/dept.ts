@@ -1,4 +1,4 @@
-import request from "@/utils/request";
+import { request } from "@utils";
 
 const API_PATH = "/system/dept";
 
@@ -11,9 +11,9 @@ const DeptAPI = {
     });
   },
 
-  detailDept(query: number) {
+  detailDept(id: number) {
     return request<ApiResponse<DeptTable>>({
-      url: `${API_PATH}/detail/${query}`,
+      url: `${API_PATH}/detail/${id}`,
       method: "get",
     });
   },
@@ -44,7 +44,7 @@ const DeptAPI = {
 
   batchDept(body: BatchType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/available/setting`,
+      url: `${API_PATH}/status/batch`,
       method: "patch",
       data: body,
     });
@@ -53,30 +53,35 @@ const DeptAPI = {
 
 export default DeptAPI;
 
-export interface DeptPageQuery {
+export interface DeptPageQuery extends UserByQueryParams {
   name?: string;
-  status?: string;
-  created_time?: string[];
+  status?: number;
 }
 
 export interface DeptTable extends BaseType {
   name?: string;
   order?: number;
   code: string;
-  leader?: string;
-  phone?: string;
-  email?: string;
   parent_id?: number;
   parent_name?: string;
   children?: DeptTable[];
+  status?: number;
+  description?: string;
+  leader_id?: number;
+  leader?: { id: number; name: string; status?: number };
+  contact_phone?: string;
+  contact_email?: string;
 }
 
 export interface DeptForm extends BaseFormType {
   name?: string;
-  order?: number;
   code: string;
-  leader?: string;
-  phone?: string;
-  email?: string;
   parent_id?: number;
+  order?: number;
+  status?: number;
+  description?: string;
+  leader_id?: number;
+  leader?: { id: number; name: string; status?: number };
+  contact_phone?: string;
+  contact_email?: string;
 }

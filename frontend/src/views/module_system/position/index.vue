@@ -1,486 +1,451 @@
-<!-- 岗位管理 -->
+<!-- 岗位管理：FA + useTable；操作列前 3 个为 FaButtonTable，其余收入「更多」下拉 -->
 <template>
-  <div class="app-container">
-    <PageSearch
-      ref="searchRef"
-      :search-config="searchConfig"
-      @query-click="handleQueryClick"
-      @reset-click="handleResetClick"
-    />
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="refreshData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="positionSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        include-audit
+        :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
+        :default-expanded="false"
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
 
-    <PageContent ref="contentRef" :content-config="contentConfig">
-      <template #toolbar="{ toolbarRight, onToolbar, removeIds, cols }">
-        <CrudToolbarLeft
-          :remove-ids="removeIds"
-          :perm-create="['module_system:position:create']"
-          :perm-delete="['module_system:position:delete']"
-          :perm-patch="['module_system:position:patch']"
-          @add="handleOpenDialog('create')"
-          @delete="onToolbar('delete')"
-          @more="handleMoreClick"
-        />
-        <div class="data-table__toolbar--right">
-          <CrudToolbarRight :buttons="toolbarRight" :cols="cols" :on-toolbar="onToolbar">
-            <template #prepend>
-              <el-tooltip content="导出">
-                <el-button
-                  v-hasPerm="['module_system:position:export']"
-                  type="warning"
-                  icon="download"
-                  circle
-                  @click="handleOpenExportsModal"
-                />
-              </el-tooltip>
-            </template>
-          </CrudToolbarRight>
-        </div>
-      </template>
+    <template #header-left>
+      <FaTableHeaderLeft
+        :remove-ids="selectedIds"
+        :perm-create="['module_system:position:create']"
+        :perm-export="['module_system:position:export']"
+        :perm-delete="['module_system:position:delete']"
+        :perm-patch="['module_system:position:patch']"
+        :delete-loading="batchDeleting"
+        :create-loading="createLoading"
+        :more-loading="moreLoading"
+        @add="handleAdd"
+        @export="openExport"
+        @delete="handleBatchDelete"
+        @more="handleMoreClick"
+      />
+    </template>
 
-      <template #table="{ data, loading, tableRef, onSelectionChange, pagination }">
-        <div class="data-table__content">
-          <el-table
-            :ref="tableRef as any"
-            v-loading="loading"
-            row-key="id"
-            :data="data"
-            height="100%"
-            border
-            stripe
-            @selection-change="onSelectionChange"
-          >
-            <template #empty>
-              <el-empty :image-size="80" description="暂无数据" />
-            </template>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'selection')?.show"
-              type="selection"
-              min-width="55"
-              align="center"
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'index')?.show"
-              fixed
-              label="序号"
-              min-width="60"
-            >
-              <template #default="scope">
-                {{ (pagination.currentPage - 1) * pagination.pageSize + scope.$index + 1 }}
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'name')?.show"
-              key="name"
-              label="岗位名称"
-              prop="name"
-              min-width="100"
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'status')?.show"
-              key="status"
-              label="状态"
-              prop="status"
-              min-width="80"
-            >
-              <template #default="scope">
-                <el-tag :type="scope.row.status === '0' ? 'success' : 'danger'">
-                  {{ scope.row.status === "0" ? "启用" : "停用" }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'order')?.show"
-              key="order"
-              label="岗位排序"
-              prop="order"
-              min-width="80"
-              show-overflow-tooltip
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'description')?.show"
-              key="description"
-              label="描述"
-              prop="description"
-              min-width="120"
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'created_time')?.show"
-              key="created_time"
-              label="创建时间"
-              prop="created_time"
-              min-width="200"
-              sortable
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'updated_time')?.show"
-              key="updated_time"
-              label="更新时间"
-              prop="updated_time"
-              min-width="200"
-              sortable
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'created_id')?.show"
-              key="created_id"
-              label="创建人"
-              min-width="100"
-            >
-              <template #default="scope">
-                {{ scope.row.created_by?.name }}
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'updated_id')?.show"
-              key="updated_id"
-              label="更新人"
-              min-width="100"
-            >
-              <template #default="scope">
-                {{ scope.row.updated_by?.name }}
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'operation')?.show"
-              fixed="right"
-              label="操作"
-              align="center"
-              min-width="200"
-            >
-              <template #default="scope">
-                <el-button
-                  v-hasPerm="['module_system:position:detail']"
-                  type="info"
-                  size="small"
-                  link
-                  icon="View"
-                  @click="handleOpenDialog('detail', scope.row.id)"
-                >
-                  详情
-                </el-button>
-                <el-button
-                  v-hasPerm="['module_system:position:update']"
-                  type="primary"
-                  size="small"
-                  link
-                  icon="edit"
-                  @click="handleOpenDialog('update', scope.row.id)"
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  v-hasPerm="['module_system:position:delete']"
-                  type="danger"
-                  size="small"
-                  link
-                  icon="delete"
-                  @click="handleRowDelete(scope.row.id)"
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-      </template>
-    </PageContent>
-
-    <EnhancedDialog
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      @close="handleCloseDialog"
+    <FaTable
+      mobile-cards
+      ref="faTableRef"
+      :loading="loading"
+      :data="data"
+      :columns="columns"
+      :pagination="pagination"
+      @selection-change="onTableSelectionChange"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
+      :error="error"
+      @retry="getData"
     >
-      <template v-if="dialogVisible.type === 'detail'">
-        <el-descriptions :column="4" border>
-          <el-descriptions-item label="岗位名称" :span="2">
-            {{ detailFormData.name }}
-          </el-descriptions-item>
-          <el-descriptions-item label="排序" :span="2">
-            {{ detailFormData.order }}
-          </el-descriptions-item>
-          <el-descriptions-item label="状态" :span="2">
-            <el-tag v-if="detailFormData.status === '0'" type="success">启用</el-tag>
-            <el-tag v-else type="danger">停用</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="创建人" :span="2">
-            {{ detailFormData.created_by?.name }}
-          </el-descriptions-item>
-          <el-descriptions-item label="更新人" :span="2">
-            {{ detailFormData.updated_by?.name }}
-          </el-descriptions-item>
-          <el-descriptions-item label="创建时间" :span="2">
-            {{ detailFormData.created_time }}
-          </el-descriptions-item>
-          <el-descriptions-item label="更新时间" :span="2">
-            {{ detailFormData.updated_time }}
-          </el-descriptions-item>
-          <el-descriptions-item label="描述" :span="4">
-            {{ detailFormData.description }}
-          </el-descriptions-item>
-        </el-descriptions>
+      <template #empty>
+        <FaEmptyState
+          icon="ri:briefcase-line"
+          title="暂无岗位"
+          description="新增第一个岗位后在这里展示"
+        />
       </template>
-      <template v-else>
-        <el-form
-          ref="dataFormRef"
-          :model="formData"
-          :rules="rules"
-          label-suffix=":"
-          label-width="auto"
-          label-position="right"
-        >
-          <el-form-item label="岗位名称" prop="name">
-            <el-input v-model="formData.name" placeholder="请输入岗位名称" :maxlength="50" />
-          </el-form-item>
-          <el-form-item label="排序" prop="order">
-            <el-input-number v-model="formData.order" controls-position="right" :min="1" />
-          </el-form-item>
-          <el-form-item label="状态" prop="status">
-            <el-radio-group v-model="formData.status">
-              <el-radio value="0">启用</el-radio>
-              <el-radio value="1">停用</el-radio>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="描述" prop="description">
-            <el-input
-              v-model="formData.description"
-              :rows="4"
-              :maxlength="100"
-              show-word-limit
-              type="textarea"
-              placeholder="请输入描述"
-            />
-          </el-form-item>
-        </el-form>
-      </template>
-
-      <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="handleCloseDialog">取消</el-button>
-          <el-button
-            v-if="dialogVisible.type !== 'detail'"
-            type="primary"
-            :loading="submitLoading"
-            @click="handleSubmit"
+      <template #mobile-card="{ row, selected, toggle }">
+        <div class="flex items-start justify-between gap-2">
+          <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium truncate">{{ row.name }}</div>
+            <div class="mt-0.5 text-xs text-g-600">
+              {{ $t("common.sort") }}：{{ row.order ?? "—" }}
+            </div>
+          </div>
+          <FaStatusTag
+            :type="row.status === 0 ? 'success' : 'danger'"
+            :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
+          />
+        </div>
+        <div class="mt-3 text-xs text-g-600 line-clamp-2">{{ row.description || "—" }}</div>
+        <div class="mt-1 text-xs text-g-600">
+          {{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}
+        </div>
+        <div class="mobile-card-actions">
+          <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
+            {{ $t("common.detail") }}
+          </ElButton>
+          <ElButton link type="primary" size="small" @click="opCtx.onEdit(row.id!)">
+            {{ $t("common.edit") }}
+          </ElButton>
+          <ElButton
+            link
+            type="danger"
+            size="small"
+            @click="opCtx.onDelete(row.id!, row.name ?? '')"
           >
-            确定
-          </el-button>
-          <el-button v-else type="primary" @click="handleCloseDialog">确定</el-button>
+            {{ $t("common.delete") }}
+          </ElButton>
         </div>
       </template>
-    </EnhancedDialog>
+    </FaTable>
 
-    <ExportModal
-      v-model="exportsDialogVisible"
-      :content-config="curdContentConfig"
-      :query-params="exportQueryParams"
-      :page-data="exportPageData"
-      :selection-data="exportSelectionData"
-    />
-  </div>
+    <template #dialogs>
+      <FaDialog
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        dialog-class="crud-embed-dialog"
+        modal-class="crud-embed-dialog"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @close="handleCloseDialog"
+        @confirm="handleSubmit()"
+        size="md"
+      >
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions
+            :column="4"
+            :data="detailFormData"
+            :items="positionDetailItems"
+            max-height="70vh"
+          />
+        </template>
+        <template v-else>
+          <FaForm
+            scrollbar
+            max-height="70vh"
+            :key="positionFormRenderKey"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="positionDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="24"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+          </FaForm>
+        </template>
+      </FaDialog>
+
+      <FaExportDialog
+        v-model="exportVisible"
+        :content-config="positionExportContentConfig"
+        :query-params="exportQueryParams"
+        :page-data="data"
+        :selection-data="selectedRows"
+      />
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
+import PositionAPI, {
+  type PositionForm,
+  type PositionPageQuery,
+  type PositionTable,
+} from "@/api/module_system/position";
+import { useUserStore } from "@stores";
+import type { IObject } from "@/components/modal/types";
+import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
+import type { FormItem } from "@/components/forms/fa-form/index.vue";
+import FaForm from "@/components/forms/fa-form/index.vue";
+import { ElMessage } from "element-plus";
+import {
+  formatDateTime,
+  renderTableOperationCell,
+  resolveStatusColumns,
+  stripPaginationParams,
+  cleanEmptyArrayParams,
+  toCrudCols,
+  type TableOperationAction,
+} from "@utils";
+
 defineOptions({
   name: "Position",
   inheritAttrs: false,
 });
 
-import { ref, reactive, computed, markRaw, nextTick, unref } from "vue";
-import { fetchAllPages } from "@/utils/fetchAllPages";
-import PositionAPI, {
-  PositionTable,
-  PositionForm,
-  PositionPageQuery,
-} from "@/api/module_system/position";
-import { useUserStore } from "@/store";
-import UserTableSelect from "@/views/module_system/user/components/UserTableSelect.vue";
-import ExportModal from "@/components/CURD/ExportModal.vue";
-import CrudToolbarLeft from "@/components/CURD/CrudToolbarLeft.vue";
-import CrudToolbarRight from "@/components/CURD/CrudToolbarRight.vue";
-import PageSearch from "@/components/CURD/PageSearch.vue";
-import PageContent from "@/components/CURD/PageContent.vue";
-import EnhancedDialog from "@/components/CURD/EnhancedDialog.vue";
-import { useCrudList } from "@/components/CURD/useCrudList";
-import type { IContentConfig, ISearchConfig } from "@/components/CURD/types";
+const userStore = useUserStore();
 
-const { searchRef, contentRef, handleQueryClick, handleResetClick, refreshList } = useCrudList();
-const dataFormRef = ref();
-const submitLoading = ref(false);
+type PositionSearchForm = {
+  name?: string;
+  status?: number;
+  created_id?: number;
+  updated_id?: number;
+  created_time?: string[];
+  updated_time?: string[];
+};
 
-function triggerUserSearch() {
-  nextTick(() => refreshList());
+function normalizePositionQuery(params: Record<string, unknown>): PositionPageQuery {
+  return cleanEmptyArrayParams({ ...params }) as unknown as PositionPageQuery;
 }
 
-const searchConfig = reactive<ISearchConfig>({
-  permPrefix: "module_system:position",
-  colon: true,
-  isExpandable: true,
-  showNumber: 2,
-  form: { labelWidth: "auto" },
-  formItems: [
+function buildPositionReplaceParams(p: PositionSearchForm): Record<string, unknown> {
+  return {
+    name: p.name,
+    status: p.status,
+    created_id: p.created_id,
+    updated_id: p.updated_id,
+    created_time:
+      Array.isArray(p.created_time) && p.created_time.length === 2 ? p.created_time : undefined,
+    updated_time:
+      Array.isArray(p.updated_time) && p.updated_time.length === 2 ? p.updated_time : undefined,
+  };
+}
+
+function buildPositionRowActions(
+  row: PositionTable,
+  ctx: {
+    onDetail: (id: number) => void;
+    onEdit: (id: number) => void;
+    onDelete: (id: number, name: string) => void;
+  }
+): TableOperationAction[] {
+  const all: TableOperationAction[] = [
     {
-      prop: "name",
-      label: "岗位名称",
-      type: "input",
-      attrs: { placeholder: "请输入岗位名称", clearable: true },
+      key: "detail",
+      label: "详情",
+      artType: "view",
+      perm: "module_system:position:detail",
+      run: () => ctx.onDetail(row.id!),
     },
     {
-      prop: "status",
-      label: "状态",
-      type: "select",
-      options: [
-        { label: "启用", value: "0" },
-        { label: "停用", value: "1" },
-      ],
-      attrs: { placeholder: "请选择状态", clearable: true, style: { width: "167.5px" } },
+      key: "edit",
+      label: "编辑",
+      artType: "edit",
+      perm: "module_system:position:update",
+      run: () => ctx.onEdit(row.id!),
     },
     {
-      prop: "created_time",
-      label: "创建时间",
-      type: "date-picker",
-      initialValue: [],
-      attrs: {
-        type: "datetimerange",
-        valueFormat: "YYYY-MM-DD HH:mm:ss",
-        rangeSeparator: "至",
-        startPlaceholder: "开始日期",
-        endPlaceholder: "结束日期",
-        style: { width: "340px" },
-      },
+      key: "delete",
+      label: "删除",
+      artType: "delete",
+      perm: "module_system:position:delete",
+      run: () => ctx.onDelete(row.id!, row.name ?? ""),
     },
-    {
-      prop: "created_id",
-      label: "创建人",
-      type: "user-table-select",
-      initialValue: null,
-      events: {
-        "confirm-click": triggerUserSearch,
-        "clear-click": triggerUserSearch,
-      },
-    },
-  ],
-  customComponents: {
-    "user-table-select": markRaw(UserTableSelect),
-  },
+  ];
+  return all;
+}
+
+function formatPositionOperationCell(
+  row: PositionTable,
+  ctx: Parameters<typeof buildPositionRowActions>[1]
+) {
+  return renderTableOperationCell(buildPositionRowActions(row, ctx), {
+    wrapperClass:
+      "inline-flex items-center justify-center gap-1 whitespace-nowrap position-table-actions align-middle",
+  });
+}
+
+const searchForm = ref<PositionSearchForm>({
+  name: undefined,
+  status: undefined,
+  created_id: undefined,
+  updated_id: undefined,
+  created_time: undefined,
+  updated_time: undefined,
 });
 
-const contentCols = reactive<
-  Array<{
-    prop?: string;
-    label?: string;
-    show?: boolean;
-  }>
->([
-  { prop: "selection", label: "选择框", show: true },
-  { prop: "index", label: "序号", show: true },
-  { prop: "name", label: "岗位名称", show: true },
-  { prop: "order", label: "岗位排序", show: true },
-  { prop: "status", label: "状态", show: true },
-  { prop: "description", label: "描述", show: true },
-  { prop: "created_time", label: "创建时间", show: true },
-  { prop: "updated_time", label: "更新时间", show: true },
-  { prop: "created_id", label: "创建人", show: true },
-  { prop: "updated_id", label: "更新人", show: true },
-  { prop: "operation", label: "操作", show: true },
+const showSearchBar = ref(true);
+const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
+const searchBarRules: Record<string, unknown> = {};
+
+const STATUS_OPTIONS = [
+  { label: "启用", value: 0 },
+  { label: "停用", value: 1 },
+] as const;
+
+const positionSearchItems = computed<SearchFormItem[]>(() => [
+  {
+    label: "岗位名称",
+    key: "name",
+    type: "input",
+    placeholder: "请输入岗位名称",
+    clearable: true,
+    span: 6,
+  },
+  {
+    label: "状态",
+    key: "status",
+    type: "select",
+    props: {
+      placeholder: "请选择状态",
+      options: STATUS_OPTIONS,
+      clearable: true,
+    },
+    span: 6,
+  },
 ]);
 
-const contentConfig = reactive<IContentConfig<PositionPageQuery>>({
-  permPrefix: "module_system:position",
-  pk: "id",
-  cols: contentCols as IContentConfig["cols"],
-  hideColumnFilter: false,
-  toolbar: [],
-  defaultToolbar: [{ name: "refresh", perm: "refresh" }, "filter"],
-  pagination: {
-    pageSize: 10,
-    pageSizes: [10, 20, 30, 50],
-  },
-  request: { page_no: "page_no", page_size: "page_size" },
-  indexAction: async (params) => {
-    const res = await PositionAPI.listPosition(params as PositionPageQuery);
-    return {
-      total: res.data.data.total,
-      list: res.data.data.items,
-    };
-  },
-  deleteAction: async (ids) => {
-    await PositionAPI.deletePosition(
-      ids
-        .split(",")
-        .map((s) => Number(s.trim()))
-        .filter((n) => !Number.isNaN(n))
-    );
-    const userStore = useUserStore();
-    await userStore.getUserInfo();
-  },
-  deleteConfirm: {
-    title: "警告",
-    message: "确认删除该项数据?",
-    type: "warning",
+const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
+const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
+  useTableSelection<PositionTable>();
+
+const createLoading = ref(false);
+const moreLoading = ref(false);
+
+const opCtx = {
+  onDetail: (id: number) => void handleOpenDialog("detail", id),
+  onEdit: (id: number) => void handleOpenDialog("update", id),
+  onDelete: deletePositionRow,
+};
+
+const {
+  columns,
+  columnChecks,
+  data,
+  error,
+  loading,
+  pagination,
+  searchParams,
+  getData,
+  replaceSearchParams,
+  resetSearchParams,
+  handleSizeChange,
+  handleCurrentChange,
+  refreshData,
+  refreshCreate,
+  refreshUpdate,
+  refreshRemove,
+} = useTable({
+  core: {
+    apiFn: PositionAPI.listPosition,
+    apiParams: {
+      page_no: 1,
+      page_size: 10,
+    },
+    columnsFactory: resolveStatusColumns<PositionTable>(() => [
+      { type: "selection", width: 48, fixed: "left" },
+      { type: "globalIndex", width: 56, label: "序号" },
+      { prop: "name", label: "岗位名称", minWidth: 100, showOverflowTooltip: true },
+      {
+        prop: "status",
+        label: "状态",
+        width: 88,
+        status: {
+          0: { type: "success", text: "启用" },
+          1: { type: "danger", text: "停用" },
+        },
+      },
+      { prop: "order", label: "岗位排序", width: 100, showOverflowTooltip: true },
+      { prop: "description", label: "描述", minWidth: 120, showOverflowTooltip: true },
+      {
+        prop: "created_time",
+        label: "创建时间",
+        width: 190,
+        formatter: (row: { created_time?: string | null; updated_time?: string | null }) =>
+          formatDateTime(row.created_time),
+        sortable: true,
+        showOverflowTooltip: true,
+      },
+      {
+        prop: "updated_time",
+        label: "更新时间",
+        width: 190,
+        formatter: (row: { created_time?: string | null; updated_time?: string | null }) =>
+          formatDateTime(row.updated_time),
+        sortable: true,
+        showOverflowTooltip: true,
+      },
+      {
+        prop: "created_id",
+        label: "创建人",
+        visible: false,
+        minWidth: 100,
+        formatter: (row: PositionTable) => row.created_by?.name ?? "—",
+      },
+      {
+        prop: "updated_id",
+        label: "更新人",
+        visible: false,
+        minWidth: 100,
+        formatter: (row: PositionTable) => row.updated_by?.name ?? "—",
+      },
+      {
+        prop: "operation",
+        label: "操作",
+        width: 200,
+        fixed: "right",
+        align: "center",
+        formatter: (row: PositionTable) => formatPositionOperationCell(row, opCtx),
+      },
+    ]),
   },
 });
 
-function handleRowDelete(id: number) {
-  contentRef.value?.handleDelete(id);
-}
+const positionCrudCols = toCrudCols(columns);
 
-const exportsDialogVisible = ref(false);
+const exportQueryParams = computed(() => {
+  return normalizePositionQuery(stripPaginationParams(searchParams)) as unknown as Record<
+    string,
+    unknown
+  >;
+});
 
-const exportQueryParams = computed(() => searchRef.value?.getQueryParams() ?? {});
-
-const exportPageData = computed(() => (unref(contentRef.value?.pageData) ?? []) as PositionTable[]);
-
-const exportSelectionData = computed(
-  () => (contentRef.value?.getSelectionData() ?? []) as PositionTable[]
-);
-
-const exportColumns = [
-  { prop: "name", label: "岗位名称" },
-  { prop: "order", label: "岗位排序" },
-  { prop: "status", label: "状态" },
-  { prop: "description", label: "描述" },
-  { prop: "created_time", label: "创建时间" },
-  { prop: "updated_time", label: "更新时间" },
-];
-
-const curdContentConfig = {
+const positionExportContentConfig = computed(() => ({
   permPrefix: "module_system:position",
-  cols: exportColumns as unknown as IContentConfig["cols"],
-  exportsAction: async (params: Record<string, unknown>) => {
-    const query = { ...params } as Record<string, unknown>;
-    return fetchAllPages<PositionTable>({
-      initialQuery: query,
-      fetchPage: async (q) => {
-        const res = await PositionAPI.listPosition(q as unknown as PositionPageQuery);
-        return {
-          total: res.data?.data?.total ?? 0,
-          list: res.data?.data?.items ?? [],
-        };
-      },
-    });
+  cols: positionCrudCols.value,
+  exportsBlobAction: async (params: IObject) => {
+    const merged = normalizePositionQuery({
+      ...(exportQueryParams.value as Record<string, unknown>),
+      ...params,
+    } as Record<string, unknown>);
+    const res = await PositionAPI.exportPosition(merged as PositionPageQuery);
+    return res.data as Blob;
   },
-} as unknown as IContentConfig;
-
-function handleOpenExportsModal() {
-  exportsDialogVisible.value = true;
-}
+}));
 
 const detailFormData = ref<PositionTable>({});
 
-const formData = reactive<PositionForm>({
+const positionDetailItems: import("@/components/display/fa-descriptions/index.vue").DescriptionsItem[] =
+  [
+    { label: "岗位名称", prop: "name" },
+    { label: "排序", prop: "order" },
+    {
+      label: "状态",
+      prop: "status",
+      tag: {
+        map: { 0: { type: "success", text: "启用" }, 1: { type: "danger", text: "停用" } },
+      },
+    },
+    { label: "创建人", prop: "created_by.name" },
+    { label: "更新人", prop: "updated_by.name" },
+    { label: "创建时间", prop: "created_time" },
+    { label: "更新时间", prop: "updated_time" },
+    { label: "描述", prop: "description", span: 4 },
+  ];
+
+const formData = ref<PositionForm>({
   id: undefined,
   name: undefined,
+  code: undefined,
   order: 1,
-  status: "0",
+  status: 0,
   description: undefined,
 });
 
-const dialogVisible = reactive({
-  title: "",
-  visible: false,
-  type: "create" as "create" | "update" | "detail",
-});
+const { dialogVisible } = useCrudDialog();
 
 const rules = reactive({
   name: [{ required: true, message: "请输入岗位名称", trigger: "blur" }],
+  code: [{ required: true, message: "请输入岗位编码", trigger: "blur" }],
   order: [{ required: true, message: "请输入岗位排序", trigger: "blur" }],
   status: [{ required: true, message: "请选择岗位状态", trigger: "blur" }],
 });
@@ -488,91 +453,165 @@ const rules = reactive({
 const initialFormData: PositionForm = {
   id: undefined,
   name: undefined,
+  code: undefined,
   order: 1,
-  status: "0",
+  status: 0,
   description: undefined,
 };
 
-async function resetForm() {
-  if (dataFormRef.value) {
-    dataFormRef.value.resetFields();
-    dataFormRef.value.clearValidate();
-  }
-  Object.assign(formData, initialFormData);
-}
+const dataFormRef = ref<InstanceType<typeof FaForm> | null>(null);
+const positionFormRenderKey = ref(0);
 
-async function handleCloseDialog() {
-  dialogVisible.visible = false;
-  await resetForm();
-}
-
-async function handleOpenDialog(type: "create" | "update" | "detail", id?: number) {
-  dialogVisible.type = type;
-  if (id) {
-    const response = await PositionAPI.detailPosition(id);
-    if (type === "detail") {
-      dialogVisible.title = "岗位详情";
-      Object.assign(detailFormData.value, response.data.data);
-    } else if (type === "update") {
-      dialogVisible.title = "修改岗位";
-      Object.assign(formData, response.data.data);
-    }
-  } else {
-    dialogVisible.title = "新增岗位";
-    formData.id = undefined;
-  }
-  dialogVisible.visible = true;
-}
-
-async function handleSubmit() {
-  dataFormRef.value.validate(async (valid: boolean) => {
-    if (valid) {
-      submitLoading.value = true;
-      const id = formData.id;
-      try {
-        if (id) {
-          await PositionAPI.updatePosition(id, { id, ...formData });
-        } else {
-          await PositionAPI.createPosition(formData);
-        }
-        dialogVisible.visible = false;
-        await resetForm();
-        refreshList();
-        const userStore = useUserStore();
-        await userStore.getUserInfo();
-      } catch (error: unknown) {
-        console.error(error);
-      } finally {
-        submitLoading.value = false;
-      }
-    }
+// ─── CRUD 表单 ───
+const { submitLoading, handleCloseDialog, handleOpenDialog, handleSubmit } =
+  useCrudForm<PositionForm>({
+    formData,
+    initialFormData,
+    dialogVisible,
+    dataFormRef,
+    formRenderKey: positionFormRenderKey,
+    detailApi: PositionAPI.detailPosition,
+    createApi: PositionAPI.createPosition,
+    updateApi: PositionAPI.updatePosition,
+    titles: { create: "新增岗位", update: "修改岗位", detail: "岗位详情" },
+    detailFormData,
+    onCreateSuccess: async () => {
+      await refreshCreate();
+    },
+    onUpdateSuccess: async () => {
+      await refreshUpdate();
+    },
+    onSubmitSuccess: async () => {
+      await userStore.getUserInfo();
+    },
   });
+
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    await handleOpenDialog("create");
+  } finally {
+    createLoading.value = false;
+  }
 }
 
-async function handleMoreClick(status: string) {
-  const rows = contentRef.value?.getSelectionData() as PositionTable[] | undefined;
-  const ids = (rows ?? []).map((r) => r.id).filter((id): id is number => id != null);
+const positionDialogFormItems = computed<FormItem[]>(() => [
+  {
+    label: "岗位名称",
+    key: "name",
+    type: "input",
+    span: 12,
+    props: { placeholder: "请输入岗位名称", maxlength: 50 },
+  },
+  {
+    label: "岗位编码",
+    key: "code",
+    type: "input",
+    span: 12,
+    props: { placeholder: "请输入岗位编码", maxlength: 64 },
+  },
+  {
+    label: "排序",
+    key: "order",
+    type: "number",
+    span: 12,
+    props: { controlsPosition: "right", min: 1 },
+  },
+  {
+    label: "状态",
+    key: "status",
+    type: "radiogroup",
+    span: 12,
+    props: {
+      options: [
+        { label: "启用", value: 0 },
+        { label: "停用", value: 1 },
+      ],
+    },
+  },
+  {
+    label: "描述",
+    key: "description",
+    type: "input",
+    span: 24,
+    props: {
+      type: "textarea",
+      rows: 4,
+      maxlength: 100,
+      showWordLimit: true,
+      placeholder: "请输入描述",
+    },
+  },
+]);
+const { exportVisible, openExport } = useImportExport();
+
+async function handleSearchBarSearch(params: PositionSearchForm) {
+  await searchBarRef.value?.validate?.();
+  replaceSearchParams(buildPositionReplaceParams(params));
+  await getData();
+}
+
+async function onResetSearch() {
+  searchForm.value = {
+    name: undefined,
+    status: undefined,
+    created_id: undefined,
+    updated_id: undefined,
+    created_time: undefined,
+    updated_time: undefined,
+  };
+  await resetSearchParams();
+}
+
+async function deletePositionRow(id: number, name: string) {
+  try {
+    await confirmDelete(`确定删除「${name}」吗？`);
+    await PositionAPI.deletePosition([id]);
+    await userStore.getUserInfo();
+    faTableRef.value?.elTableRef?.clearSelection();
+    await refreshRemove();
+  } catch {
+    // 用户取消
+  }
+}
+
+async function handleBatchDelete() {
+  const ids = selectedIds.value;
+  if (ids.length === 0) return;
+  try {
+    await confirmBatchDelete(
+      ids.length,
+      selectedRows.value.map((r) => String(r.name ?? r.id))
+    );
+    batchDeleting.value = true;
+    await PositionAPI.deletePosition(ids);
+    await userStore.getUserInfo();
+    faTableRef.value?.elTableRef?.clearSelection();
+    await refreshRemove();
+  } catch {
+    // 用户取消
+  } finally {
+    batchDeleting.value = false;
+  }
+}
+
+async function handleMoreClick(value: "enable" | "disable") {
+  const ids = selectedIds.value;
   if (!ids.length) {
     ElMessage.warning("请先选择要操作的数据");
     return;
   }
-  ElMessageBox.confirm(`确认${status === "0" ? "启用" : "停用"}该项数据?`, "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  })
-    .then(async () => {
-      try {
-        await PositionAPI.batchPosition({ ids, status });
-        refreshList();
-        const userStore = useUserStore();
-        await userStore.getUserInfo();
-      } catch (error: unknown) {
-        console.error(error);
-      }
-    })
-    .catch(() => {
-      ElMessageBox.close();
-    });
+  try {
+    await confirmToggleStatus(value);
+    moreLoading.value = true;
+    const status = value === "enable" ? 0 : 1;
+    await PositionAPI.batchPosition({ ids, status });
+    await refreshData();
+    await userStore.getUserInfo();
+  } catch {
+    // 用户取消
+  } finally {
+    moreLoading.value = false;
+  }
 }
 </script>

@@ -3,7 +3,13 @@ node_modules
 dist
 dist-ssr
 *.local
+.cursorrules
 .history
+
+# Auto-generated files
+src/types/auto-imports.d.ts
+src/types/components.d.ts
+.eslintrc-auto-import.json
 
 # Editor directories and files
 .idea
@@ -14,9 +20,7 @@ dist-ssr
 *.local
 
 stats.html
-pnpm-lock.yaml
-package-lock.json
 .stylelintcache
 .eslintcache
-docs/.vitepress/cache
-docs/dist
+
+# docs and app directories are at frontend root, managed by frontend/.gitignore

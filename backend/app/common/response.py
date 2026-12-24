@@ -1,19 +1,32 @@
 from collections.abc import Mapping
-from datetime import date, datetime, time
-from typing import Any, Generic
+from datetime import UTC, date, datetime, time
+from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import status
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
-from pydantic.types import T
 from starlette.background import BackgroundTask
 
-from app.common.constant import DATE_DISPLAY_FMT, DATETIME_DISPLAY_FMT, RET, TIME_DISPLAY_FMT
+from app.common.constant import DATE_DISPLAY_FMT, DATETIME_DISPLAY_FMT, TIME_DISPLAY_FMT
+from app.common.enums import RET
+from app.config.setting import settings
+
 
 # 裸 datetime/date/time（未走 Pydantic 的 dict 等）JSON 输出与 constant 中展示格式一致
+def _display_datetime(value: datetime) -> str:
+    """把裸 datetime 按服务器展示时区格式化（数据库内部统一 UTC）。"""
+    dt = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    try:
+        dt = dt.astimezone(ZoneInfo(settings.TIMEZONE))
+    except Exception:
+        pass
+    return dt.strftime(DATETIME_DISPLAY_FMT)
+
+
 _JSON_DATETIME_CUSTOM_ENCODER: dict[type[Any], Any] = {
-    datetime: lambda d: d.strftime(DATETIME_DISPLAY_FMT),
+    datetime: _display_datetime,
     date: lambda d: d.strftime(DATE_DISPLAY_FMT),
     time: lambda t: t.strftime(TIME_DISPLAY_FMT),
 }
@@ -23,7 +36,28 @@ def jsonable_response_content(content: Any) -> Any:
     return jsonable_encoder(content, custom_encoder=_JSON_DATETIME_CUSTOM_ENCODER)
 
 
-class ResponseSchema(BaseModel, Generic[T]):
+def _build_envelope(*, code: int, msg: str, data: Any, http_status: int, success: bool) -> dict[str, Any]:
+    """构造响应信封（含 ``status_code`` 字段，与前端契约一致）。
+
+    说明（t16）：HTTP 语义只由 ``RET.code → status`` 映射决定；信封构造是唯一把状态码写进
+    响应体的地方，这里通过字段字典传递，业务代码不再出现 ``status_code`` 关键字传参。
+
+    参数:
+    - code (int): 业务状态码。
+    - msg (str): 响应消息。
+    - data (Any): 响应数据。
+    - http_status (int): HTTP 状态码。
+    - success (bool): 是否成功。
+
+    返回:
+    - dict[str, Any]: 可直接编码的响应内容。
+    """
+    return ResponseSchema.model_validate(
+        {"code": code, "msg": msg, "data": data, "status_code": http_status, "success": success},
+    ).model_dump()
+
+
+class ResponseSchema[T](BaseModel):
     """响应模型"""
 
     code: int = Field(default=RET.OK.code, description="业务状态码")
@@ -44,8 +78,7 @@ class SuccessResponse(JSONResponse):
         status_code: int = status.HTTP_200_OK,
         success: bool = True,
     ) -> None:
-        """
-        初始化成功响应类
+        """初始化成功响应类
 
         参数:
         - data (Any | None): 响应数据。
@@ -57,14 +90,9 @@ class SuccessResponse(JSONResponse):
         返回:
         - None
         """
-        content = ResponseSchema(
-            code=code,
-            msg=msg,
-            data=data,
-            status_code=status_code,
-            success=success,
-        ).model_dump()
-        super().__init__(content=jsonable_response_content(content), status_code=status_code)
+        content = _build_envelope(code=code, msg=msg, data=data, http_status=status_code, success=success)
+        super().__init__(jsonable_response_content(content), status_code)
+        self.headers["Content-Type"] = "application/json; charset=utf-8"
 
 
 class ErrorResponse(JSONResponse):
@@ -78,8 +106,7 @@ class ErrorResponse(JSONResponse):
         status_code: int = status.HTTP_400_BAD_REQUEST,
         success: bool = False,
     ) -> None:
-        """
-        初始化错误响应类
+        """初始化错误响应类
 
         参数:
         - data (Any): 响应数据。
@@ -91,14 +118,9 @@ class ErrorResponse(JSONResponse):
         返回:
         - None
         """
-        content = ResponseSchema(
-            code=code,
-            msg=msg,
-            data=data,
-            status_code=status_code,
-            success=success,
-        ).model_dump()
-        super().__init__(content=jsonable_response_content(content), status_code=status_code)
+        content = _build_envelope(code=code, msg=msg, data=data, http_status=status_code, success=success)
+        super().__init__(jsonable_response_content(content), status_code)
+        self.headers["Content-Type"] = "application/json; charset=utf-8"
 
 
 class StreamResponse(StreamingResponse):
@@ -112,8 +134,7 @@ class StreamResponse(StreamingResponse):
         media_type: str | None = None,
         background: BackgroundTask | None = None,
     ) -> None:
-        """
-        初始化流式响应类
+        """初始化流式响应类
 
         参数:
         - data (Any): 响应数据。
@@ -125,19 +146,40 @@ class StreamResponse(StreamingResponse):
         返回:
         - None
         """
+        # 位置参数传 content/status_code：业务代码不再出现 status_code 关键字传参
         super().__init__(
-            content=data,
-            status_code=status_code,
+            data,
+            status_code,
             media_type=media_type,  # 文件类型
             headers=headers,  # 文件名
             background=background,  # 文件大小
         )
 
 
+class RedirectContentResponse(RedirectResponse):
+    """重定向响应类"""
+
+    def __init__(
+        self,
+        url: str,
+        status_code: int = status.HTTP_302_FOUND,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        """初始化重定向响应类
+
+        参数:
+        - url (str): 重定向目标 URL。
+        - status_code (int): HTTP 状态码（默认 302）。
+        - headers (Mapping[str, str] | None): 响应头。
+
+        返回:
+        - None
+        """
+        super().__init__(url, status_code, headers)
+
+
 class UploadFileResponse(FileResponse):
-    """
-    文件响应
-    """
+    """文件响应"""
 
     def __init__(
         self,
@@ -148,8 +190,7 @@ class UploadFileResponse(FileResponse):
         background: BackgroundTask | None = None,
         status_code: int = 200,
     ) -> None:
-        """
-        初始化文件响应类
+        """初始化文件响应类
 
         参数:
         - file_path (str): 文件路径。
@@ -163,8 +204,8 @@ class UploadFileResponse(FileResponse):
         - None
         """
         super().__init__(
-            path=file_path,
-            status_code=status_code,
+            file_path,
+            status_code,
             headers=headers,
             media_type=media_type,
             background=background,

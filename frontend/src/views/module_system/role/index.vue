@@ -1,574 +1,434 @@
-<!-- 角色管理 -->
+<!-- 角色管理：Art + useTable；操作列最多 3 个外露 +「更多」 -->
 <template>
-  <div class="app-container">
-    <PageSearch
-      ref="searchRef"
-      :search-config="searchConfig"
-      @query-click="handleQueryClick"
-      @reset-click="handleResetClick"
-    />
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="refreshData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="roleSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        include-audit
+        :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
+        :default-expanded="false"
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
 
-    <PageContent ref="contentRef" :content-config="contentConfig">
-      <template #toolbar="{ toolbarRight, onToolbar, removeIds, cols }">
-        <CrudToolbarLeft
-          :remove-ids="removeIds"
-          :perm-create="['module_system:role:create']"
-          :perm-delete="['module_system:role:delete']"
-          :perm-patch="['module_system:role:patch']"
-          @add="handleOpenDialog('create')"
-          @delete="onToolbar('delete')"
-          @more="handleMoreClick"
-        />
-        <div class="data-table__toolbar--right">
-          <CrudToolbarRight :buttons="toolbarRight" :cols="cols" :on-toolbar="onToolbar">
-            <template #prepend>
-              <el-tooltip content="导出">
-                <el-button
-                  v-hasPerm="['module_system:role:export']"
-                  type="warning"
-                  icon="download"
-                  circle
-                  @click="handleOpenExportsModal"
-                />
-              </el-tooltip>
-            </template>
-          </CrudToolbarRight>
-        </div>
-      </template>
+    <template #header-left>
+      <FaTableHeaderLeft
+        :remove-ids="selectedIds"
+        :perm-create="['module_system:role:create']"
+        :perm-export="['module_system:role:export']"
+        :perm-delete="['module_system:role:delete']"
+        :perm-patch="['module_system:role:patch']"
+        :delete-loading="batchDeleting"
+        :create-loading="createLoading"
+        :more-loading="moreLoading"
+        @add="handleAdd"
+        @export="openExport"
+        @delete="handleBatchDelete"
+        @more="handleMoreClick"
+      />
+    </template>
 
-      <template #table="{ data, loading, tableRef, onSelectionChange, pagination }">
-        <div class="data-table__content">
-          <el-table
-            :ref="tableRef as any"
-            v-loading="loading"
-            row-key="id"
-            :data="data"
-            height="100%"
-            border
-            stripe
-            @selection-change="onSelectionChange"
-          >
-            <template #empty>
-              <el-empty :image-size="80" description="暂无数据" />
-            </template>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'selection')?.show"
-              type="selection"
-              width="55"
-              align="center"
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'index')?.show"
-              fixed
-              label="序号"
-              width="60"
-            >
-              <template #default="scope">
-                {{ (pagination.currentPage - 1) * pagination.pageSize + scope.$index + 1 }}
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'name')?.show"
-              key="name"
-              label="角色名称"
-              prop="name"
-              min-width="100"
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'code')?.show"
-              key="code"
-              label="角色编码"
-              prop="code"
-              min-width="100"
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'data_scope')?.show"
-              key="data_scope"
-              label="数据权限"
-              prop="data_scope"
-              min-width="200"
-            >
-              <template #default="scope">
-                <el-tag v-if="scope.row.data_scope === 1" type="primary">仅本人数据权限</el-tag>
-                <el-tag v-else-if="scope.row.data_scope === 2" type="info">本部门数据权限</el-tag>
-                <el-tag v-else-if="scope.row.data_scope === 3" type="warning">
-                  本部门及以下数据权限
-                </el-tag>
-                <el-tag v-else-if="scope.row.data_scope === 4" type="success">全部数据权限</el-tag>
-                <el-tag v-else type="danger">自定义数据权限</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'depts')?.show"
-              key="depts"
-              label="所属部门"
-              prop="depts"
-              min-width="200"
-            >
-              <template #default="scope">
-                <template v-if="scope.row.depts && scope.row.depts.length > 0">
-                  <el-tag
-                    v-for="dept in scope.row.depts.slice(0, 3)"
-                    :key="dept.id"
-                    type="info"
-                    style="margin-right: 4px; margin-bottom: 4px"
-                  >
-                    {{ dept.name }}
-                  </el-tag>
-                  <el-tag v-if="scope.row.depts.length > 3" type="info" style="margin-bottom: 4px">
-                    +{{ scope.row.depts.length - 3 }}
-                  </el-tag>
-                </template>
-                <span v-else style="color: var(--el-text-color-placeholder)">-</span>
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'order')?.show"
-              key="order"
-              label="排序"
-              prop="order"
-              min-width="80"
-              show-overflow-tooltip
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'status')?.show"
-              key="status"
-              label="状态"
-              prop="status"
-              min-width="80"
-            >
-              <template #default="scope">
-                <el-tag :type="scope.row.status === '0' ? 'success' : 'danger'">
-                  {{ scope.row.status === "0" ? "启用" : "停用" }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'description')?.show"
-              key="description"
-              label="描述"
-              prop="description"
-              min-width="100"
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'created_time')?.show"
-              key="created_time"
-              label="创建时间"
-              prop="created_time"
-              min-width="200"
-              sortable
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'updated_time')?.show"
-              key="updated_time"
-              label="更新时间"
-              prop="updated_time"
-              min-width="200"
-              sortable
-            />
-            <el-table-column
-              v-if="contentCols.find((col) => col.prop === 'operation')?.show"
-              fixed="right"
-              label="操作"
-              align="center"
-              min-width="280"
-            >
-              <template #default="scope">
-                <el-button
-                  v-hasPerm="['module_system:role:permission']"
-                  type="warning"
-                  size="small"
-                  link
-                  icon="position"
-                  :disabled="scope.row.id === 1"
-                  @click="
-                    scope.row.id === 1
-                      ? ElMessage.warning('系统默认角色，不可操作')
-                      : handleOpenAssignPermDialog(scope.row.id, scope.row.name)
-                  "
-                >
-                  分配权限
-                </el-button>
-                <el-button
-                  v-hasPerm="['module_system:role:detail']"
-                  type="info"
-                  size="small"
-                  link
-                  icon="View"
-                  @click="handleOpenDialog('detail', scope.row.id)"
-                >
-                  详情
-                </el-button>
-                <el-button
-                  v-hasPerm="['module_system:role:update']"
-                  type="primary"
-                  size="small"
-                  link
-                  icon="edit"
-                  :disabled="scope.row.id === 1"
-                  @click="
-                    scope.row.id === 1
-                      ? ElMessage.warning('系统默认角色，不可操作')
-                      : handleOpenDialog('update', scope.row.id)
-                  "
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  v-hasPerm="['module_system:role:delete']"
-                  type="danger"
-                  size="small"
-                  link
-                  icon="delete"
-                  :disabled="scope.row.id === 1"
-                  @click="
-                    scope.row.id === 1
-                      ? ElMessage.warning('系统默认角色，不可操作')
-                      : handleRowDelete(scope.row.id)
-                  "
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-      </template>
-    </PageContent>
-
-    <EnhancedDialog
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      @close="handleCloseDialog"
+    <FaTable
+      mobile-cards
+      ref="faTableRef"
+      :loading="loading"
+      :error="error"
+      :data="data"
+      :columns="columns"
+      :pagination="pagination"
+      @retry="getData"
+      @selection-change="onTableSelectionChange"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
     >
-      <template v-if="dialogVisible.type === 'detail'">
-        <el-descriptions :column="4" border>
-          <el-descriptions-item label="角色名称" :span="2">
-            {{ detailFormData.name }}
-          </el-descriptions-item>
-          <el-descriptions-item label="排序" :span="2">
-            {{ detailFormData.order }}
-          </el-descriptions-item>
-          <el-descriptions-item label="角色编码" :span="2">
-            {{ detailFormData.code }}
-          </el-descriptions-item>
-          <el-descriptions-item label="数据权限" :span="2">
-            <el-tag v-if="detailFormData.data_scope === 1" type="primary">仅本人数据权限</el-tag>
-            <el-tag v-else-if="detailFormData.data_scope === 2" type="info">本部门数据权限</el-tag>
-            <el-tag v-else-if="detailFormData.data_scope === 3" type="warning">
-              本部门及以下数据权限
-            </el-tag>
-            <el-tag v-else-if="detailFormData.data_scope === 4" type="success">全部数据权限</el-tag>
-            <el-tag v-else type="danger">自定义数据权限</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="所属部门" :span="2">
-            <template v-if="detailFormData.depts && detailFormData.depts.length > 0">
-              <el-tag
-                v-for="dept in detailFormData.depts"
-                :key="dept.id"
-                type="info"
-                style="margin-right: 4px; margin-bottom: 4px"
-              >
-                {{ dept.name }}
-              </el-tag>
-            </template>
-            <span v-else style="color: var(--el-text-color-placeholder)">-</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="状态" :span="2">
-            <el-tag :type="detailFormData.status === '0' ? 'success' : 'danger'">
-              {{ detailFormData.status === "0" ? "启用" : "停用" }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="创建时间" :span="2">
-            {{ detailFormData.created_time }}
-          </el-descriptions-item>
-          <el-descriptions-item label="更新时间" :span="2">
-            {{ detailFormData.updated_time }}
-          </el-descriptions-item>
-          <el-descriptions-item label="描述" :span="4">
-            {{ detailFormData.description }}
-          </el-descriptions-item>
-        </el-descriptions>
+      <template #empty>
+        <FaEmptyState
+          icon="ri:shield-user-line"
+          title="暂无角色"
+          description="新增第一个角色后在这里展示"
+        />
       </template>
-      <template v-else>
-        <el-form
-          ref="dataFormRef"
-          :model="formData"
-          :rules="rules"
-          label-suffix=":"
-          label-width="auto"
-          label-position="right"
-        >
-          <el-form-item label="角色名称" prop="name">
-            <el-input v-model="formData.name" placeholder="请输入角色名称" />
-          </el-form-item>
-
-          <el-form-item label="排序" prop="order">
-            <el-input-number
-              v-model="formData.order"
-              controls-position="right"
-              :min="0"
-              style="width: 100px"
-            />
-          </el-form-item>
-
-          <el-form-item label="角色编码" prop="code">
-            <el-input
-              v-model="formData.code"
-              placeholder="字母开头，2-16位字母/数字/下划线"
-              maxlength="16"
-              show-word-limit
-            />
-          </el-form-item>
-
-          <el-form-item label="状态" prop="status">
-            <el-radio-group v-model="formData.status">
-              <el-radio value="0">启用</el-radio>
-              <el-radio value="1">停用</el-radio>
-            </el-radio-group>
-          </el-form-item>
-
-          <el-form-item label="描述" prop="description">
-            <el-input
-              v-model="formData.description"
-              :rows="4"
-              :maxlength="100"
-              show-word-limit
-              type="textarea"
-              placeholder="请输入描述"
-            />
-          </el-form-item>
-        </el-form>
-      </template>
-
-      <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="handleCloseDialog">取消</el-button>
-          <el-button
-            v-if="dialogVisible.type !== 'detail'"
-            type="primary"
-            :loading="submitLoading"
-            @click="handleSubmit"
+      <template #mobile-card="{ row, selected, toggle }">
+        <div class="flex items-start justify-between gap-3">
+          <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium truncate">{{ row.name }}</div>
+            <div class="mt-0.5 text-xs text-g-600">{{ row.code }}</div>
+          </div>
+          <FaStatusTag
+            :type="row.status === 0 ? 'success' : 'danger'"
+            :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-xs text-g-600">
+          <span class="truncate"
+            >{{ $t("common.dataScope") }}：{{ scopeText(row.data_scope) }}</span
           >
-            确定
-          </el-button>
-          <el-button v-else type="primary" @click="handleCloseDialog">确定</el-button>
+          <span>{{ $t("common.sort") }}：{{ row.order }}</span>
+          <span class="col-span-2"
+            >{{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}</span
+          >
+        </div>
+        <div class="mobile-card-actions">
+          <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
+            {{ $t("common.detail") }}
+          </ElButton>
+          <ElButton
+            link
+            type="primary"
+            size="small"
+            :disabled="row.id === 1"
+            @click="opCtx.onEdit(row.id!)"
+          >
+            {{ $t("common.edit") }}
+          </ElButton>
+          <ElButton
+            link
+            type="danger"
+            size="small"
+            :disabled="row.id === 1"
+            @click="opCtx.onDelete(row.id!, row.name ?? '')"
+          >
+            {{ $t("common.delete") }}
+          </ElButton>
         </div>
       </template>
-    </EnhancedDialog>
+    </FaTable>
 
-    <PermissonDrawer
-      v-if="drawerVisible"
-      v-model="drawerVisible"
-      :role-name="checkedRole.name"
-      :role-id="checkedRole.id"
-      @saved="refreshList"
-    />
+    <template #dialogs>
+      <FaDialog
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        dialog-class="crud-embed-dialog"
+        modal-class="crud-embed-dialog"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @confirm="dialogVisible.type === 'detail' ? handleCloseDialog() : handleSubmit()"
+        size="md"
+      >
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions
+            :column="4"
+            :data="detailFormData"
+            :items="roleDetailItems"
+            max-height="70vh"
+          >
+            <template #data_scope="{ row }">
+              <FaStatusTag v-if="row?.data_scope === 1" type="primary" label="仅本人数据权限" />
+              <FaStatusTag
+                v-else-if="row?.data_scope === 2"
+                type="warning"
+                label="本部门及以下数据权限"
+              />
+              <FaStatusTag
+                v-else-if="row?.data_scope === 4"
+                type="info"
+                label="自定义部门及子部门"
+              />
+              <FaStatusTag v-else type="success" label="全部数据权限" />
+            </template>
+          </FaDescriptions>
+        </template>
+        <template v-else>
+          <FaForm
+            :key="roleFormRenderKey"
+            scrollbar
+            max-height="70vh"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="roleDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="24"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+          </FaForm>
+        </template>
+      </FaDialog>
 
-    <ExportModal
-      v-model="exportsDialogVisible"
-      :content-config="curdContentConfig"
-      :query-params="exportQueryParams"
-      :page-data="exportPageData"
-      :selection-data="exportSelectionData"
-    />
-  </div>
+      <FaPermissonDrawer
+        v-if="drawerVisible"
+        v-model="drawerVisible"
+        :role-name="checkedRole.name"
+        :role-id="checkedRole.id"
+        @saved="refreshData"
+      />
+
+      <FaExportDialog
+        v-model="exportVisible"
+        :content-config="roleExportContentConfig"
+        :query-params="exportQueryParams"
+        :page-data="data"
+        :selection-data="selectedRows"
+      />
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import { useCrudForm } from "@/hooks/core/useCrudForm";
+import { confirmToggleStatus } from "@/hooks/core/useConfirm";
+
+import {
+  formatDateTime,
+  renderTableOperationCell,
+  resolveStatusColumns,
+  stripPaginationParams,
+  cleanEmptyArrayParams,
+  toCrudCols,
+  type TableOperationAction,
+} from "@utils";
+import RoleAPI, {
+  type RoleForm,
+  type RoleTable,
+  type TablePageQuery,
+} from "@/api/module_system/role";
+import { useUserStore } from "@stores";
+import type { IObject } from "@/components/modal/types";
+import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
+import type { FormItem } from "@/components/forms/fa-form/index.vue";
+import FaForm from "@/components/forms/fa-form/index.vue";
+import { ElMessage } from "element-plus";
+import FaPermissonDrawer from "./components/FaPermissonDrawer.vue";
+import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
+
 defineOptions({
   name: "Role",
   inheritAttrs: false,
 });
 
-import { ElMessage, ElMessageBox } from "element-plus";
-import { ref, reactive, computed, unref } from "vue";
-import { fetchAllPages } from "@/utils/fetchAllPages";
-import RoleAPI, { RoleTable, RoleForm, TablePageQuery } from "@/api/module_system/role";
-import { useUserStore } from "@/store";
-import ExportModal from "@/components/CURD/ExportModal.vue";
-import CrudToolbarLeft from "@/components/CURD/CrudToolbarLeft.vue";
-import CrudToolbarRight from "@/components/CURD/CrudToolbarRight.vue";
-import PageSearch from "@/components/CURD/PageSearch.vue";
-import PageContent from "@/components/CURD/PageContent.vue";
-import EnhancedDialog from "@/components/CURD/EnhancedDialog.vue";
-import PermissonDrawer from "./components/PermissonDrawer.vue";
-import { useCrudList } from "@/components/CURD/useCrudList";
-import type { IContentConfig, ISearchConfig } from "@/components/CURD/types";
+type RoleSearchForm = {
+  name?: string;
+  status?: number;
+  created_id?: number;
+  updated_id?: number;
+  created_time?: string[];
+  updated_time?: string[];
+};
 
-const { searchRef, contentRef, handleQueryClick, handleResetClick, refreshList } = useCrudList();
-const dataFormRef = ref();
-const submitLoading = ref(false);
+function normalizeRoleQuery(params: Record<string, unknown>): TablePageQuery {
+  const p = cleanEmptyArrayParams({ ...params });
+  return p as unknown as TablePageQuery;
+}
 
-const searchConfig = reactive<ISearchConfig>({
-  permPrefix: "module_system:role",
-  colon: true,
-  isExpandable: true,
-  showNumber: 2,
-  form: { labelWidth: "auto" },
-  formItems: [
+function buildRoleReplaceParams(p: RoleSearchForm): Record<string, unknown> {
+  return {
+    name: p.name,
+    status: p.status,
+    created_id: p.created_id,
+    updated_id: p.updated_id,
+    created_time:
+      Array.isArray(p.created_time) && p.created_time.length === 2 ? p.created_time : undefined,
+    updated_time:
+      Array.isArray(p.updated_time) && p.updated_time.length === 2 ? p.updated_time : undefined,
+  };
+}
+
+function buildRoleRowActions(
+  row: RoleTable,
+  ctx: {
+    onPerm: (id: number, name: string) => void;
+    onDetail: (id: number) => void;
+    onEdit: (id: number) => void;
+    onDelete: (id: number, name: string) => void;
+  }
+): TableOperationAction[] {
+  const isSys = row.id === 1;
+  const warnSys = () => ElMessage.warning("系统默认角色，不可操作");
+
+  const all: TableOperationAction[] = [
     {
-      prop: "name",
-      label: "角色名称",
-      type: "input",
-      attrs: { placeholder: "请输入角色名称", clearable: true },
-    },
-    {
-      prop: "status",
-      label: "状态",
-      type: "select",
-      options: [
-        { label: "启用", value: "true" },
-        { label: "停用", value: "false" },
-      ],
-      attrs: { placeholder: "请选择状态", clearable: true, style: { width: "167.5px" } },
-    },
-    {
-      prop: "created_time",
-      label: "创建时间",
-      type: "date-picker",
-      initialValue: [],
-      attrs: {
-        type: "datetimerange",
-        valueFormat: "YYYY-MM-DD HH:mm:ss",
-        rangeSeparator: "至",
-        startPlaceholder: "开始日期",
-        endPlaceholder: "结束日期",
-        style: { width: "340px" },
+      key: "perm",
+      label: "分配权限",
+      artType: "view",
+      icon: "ri:shield-keyhole-line",
+      tone: "warning",
+      perm: "module_system:role:permission",
+      disabled: isSys,
+      run: () => {
+        if (isSys) {
+          warnSys();
+          return;
+        }
+        ctx.onPerm(row.id!, row.name);
       },
     },
-  ],
+    {
+      key: "detail",
+      label: "详情",
+      artType: "view",
+      perm: "module_system:role:detail",
+      run: () => ctx.onDetail(row.id!),
+    },
+    {
+      key: "edit",
+      label: "编辑",
+      artType: "edit",
+      icon: "ri:edit-2-line",
+      perm: "module_system:role:update",
+      disabled: isSys,
+      run: () => {
+        if (isSys) {
+          warnSys();
+          return;
+        }
+        ctx.onEdit(row.id!);
+      },
+    },
+    {
+      key: "delete",
+      label: "删除",
+      artType: "delete",
+      icon: "ri:delete-bin-4-line",
+      perm: "module_system:role:delete",
+      disabled: isSys,
+      run: () => {
+        if (isSys) {
+          warnSys();
+          return;
+        }
+        ctx.onDelete(row.id!, row.name ?? "");
+      },
+    },
+  ];
+  return all;
+}
+
+function formatRoleOperationCell(row: RoleTable, ctx: Parameters<typeof buildRoleRowActions>[1]) {
+  return renderTableOperationCell(buildRoleRowActions(row, ctx), {
+    wrapperClass:
+      "inline-flex items-center justify-center gap-1 whitespace-nowrap role-table-actions",
+  });
+}
+
+const searchForm = ref<RoleSearchForm>({
+  name: undefined,
+  status: undefined,
+  created_id: undefined,
+  updated_id: undefined,
+  created_time: undefined,
+  updated_time: undefined,
 });
 
-const contentCols = reactive<
-  Array<{
-    prop?: string;
-    label?: string;
-    show?: boolean;
-  }>
->([
-  { prop: "selection", label: "选择框", show: true },
-  { prop: "index", label: "序号", show: true },
-  { prop: "name", label: "角色名称", show: true },
-  { prop: "data_scope", label: "数据权限", show: true },
-  { prop: "depts", label: "所属部门", show: true },
-  { prop: "order", label: "排序", show: true },
-  { prop: "code", label: "角色编码", show: true },
-  { prop: "status", label: "状态", show: true },
-  { prop: "description", label: "描述", show: true },
-  { prop: "created_time", label: "创建时间", show: true },
-  { prop: "updated_time", label: "更新时间", show: true },
-  { prop: "operation", label: "操作", show: true },
+const showSearchBar = ref(true);
+const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
+const searchBarRules: Record<string, unknown> = {};
+
+const STATUS_OPTIONS = [
+  { label: "启用", value: 0 },
+  { label: "停用", value: 1 },
+] as const;
+
+const roleSearchItems = computed<SearchFormItem[]>(() => [
+  {
+    label: "角色名称",
+    key: "name",
+    type: "input",
+    placeholder: "请输入角色名称",
+    clearable: true,
+    span: 6,
+  },
+  {
+    label: "状态",
+    key: "status",
+    type: "select",
+    props: {
+      placeholder: "请选择状态",
+      options: STATUS_OPTIONS,
+      clearable: true,
+    },
+    span: 6,
+  },
 ]);
 
-const contentConfig = reactive<IContentConfig<TablePageQuery>>({
-  permPrefix: "module_system:role",
-  pk: "id",
-  cols: contentCols as IContentConfig["cols"],
-  hideColumnFilter: false,
-  toolbar: [],
-  defaultToolbar: [{ name: "refresh", perm: "query" }, "filter"],
-  pagination: {
-    pageSize: 10,
-    pageSizes: [10, 20, 30, 50],
-  },
-  request: { page_no: "page_no", page_size: "page_size" },
-  indexAction: async (params) => {
-    const res = await RoleAPI.listRole(params as TablePageQuery);
-    return {
-      total: res.data.data.total,
-      list: res.data.data.items,
-    };
-  },
-  deleteAction: async (ids) => {
-    await RoleAPI.deleteRole(
-      ids
-        .split(",")
-        .map((s) => Number(s.trim()))
-        .filter((n) => !Number.isNaN(n))
-    );
-    const userStore = useUserStore();
-    await userStore.getUserInfo();
-  },
-  deleteConfirm: {
-    title: "警告",
-    message: "确认删除该项数据?",
-    type: "warning",
-  },
-});
+const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
 
-function handleRowDelete(id: number) {
-  contentRef.value?.handleDelete(id);
-}
+// ─── 表格多选 ───
+const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
+  useTableSelection<RoleTable>();
+
+const createLoading = ref(false);
+const moreLoading = ref(false);
 
 const drawerVisible = ref(false);
 const checkedRole = ref({ id: 0, name: "" });
 
-const exportsDialogVisible = ref(false);
-
-const exportQueryParams = computed(() => searchRef.value?.getQueryParams() ?? {});
-
-const exportPageData = computed(() => (unref(contentRef.value?.pageData) ?? []) as RoleTable[]);
-
-const exportSelectionData = computed(
-  () => (contentRef.value?.getSelectionData() ?? []) as RoleTable[]
-);
-
-const exportColumns = [
-  { prop: "name", label: "角色名称" },
-  { prop: "code", label: "角色编码" },
-  { prop: "data_scope", label: "数据权限" },
-  { prop: "depts", label: "所属部门" },
-  { prop: "order", label: "排序" },
-  { prop: "status", label: "状态" },
-  { prop: "description", label: "描述" },
-  { prop: "created_time", label: "创建时间" },
-  { prop: "updated_time", label: "更新时间" },
-];
-
-const curdContentConfig = {
-  permPrefix: "module_system:role",
-  cols: exportColumns as unknown as IContentConfig["cols"],
-  exportsAction: async (params: Record<string, unknown>) => {
-    const query: Record<string, unknown> = { ...params };
-    if (typeof query.status === "string") {
-      query.status = query.status === "true";
-    }
-    return fetchAllPages<RoleTable>({
-      initialQuery: query,
-      fetchPage: async (q) => {
-        const res = await RoleAPI.listRole(q as unknown as TablePageQuery);
-        return {
-          total: res.data?.data?.total ?? 0,
-          list: res.data?.data?.items ?? [],
-        };
-      },
-    });
-  },
-} as unknown as IContentConfig;
-
-function handleOpenExportsModal() {
-  exportsDialogVisible.value = true;
+function handleOpenAssignPermDialog(roleId: number, roleName: string) {
+  checkedRole.value = { id: roleId, name: roleName };
+  drawerVisible.value = true;
 }
+
+async function deleteRoleRow(id: number, name: string) {
+  try {
+    await confirmDelete(`确定删除「${name}」吗？`);
+    await RoleAPI.deleteRole([id]);
+    const userStore = useUserStore();
+    await userStore.refreshPermissions();
+    faTableRef.value?.elTableRef?.clearSelection();
+    await refreshRemove();
+  } catch {
+    // 用户取消
+  }
+}
+
+// ─── 对话框状态 ───
+const { dialogVisible } = useCrudDialog();
 
 const detailFormData = ref<RoleTable>({} as RoleTable);
 
-const formData = reactive<RoleForm>({
+const roleDetailItems: import("@/components/display/fa-descriptions/index.vue").DescriptionsItem[] =
+  [
+    { label: "角色名称", prop: "name" },
+    { label: "排序", prop: "order" },
+    { label: "角色编码", prop: "code" },
+    { label: "数据权限", prop: "data_scope", slot: "data_scope" },
+    {
+      label: "状态",
+      prop: "status",
+      tag: {
+        map: { 0: { type: "success", text: "启用" }, 1: { type: "danger", text: "停用" } },
+      },
+    },
+    { label: "创建时间", prop: "created_time" },
+    { label: "更新时间", prop: "updated_time" },
+    { label: "创建人", prop: "created_by.name" },
+    { label: "更新人", prop: "updated_by.name" },
+    { label: "描述", prop: "description", span: 4 },
+  ];
+
+const formData = ref<RoleForm>({
   id: undefined,
   name: undefined,
   order: 1,
   code: "",
-  status: "0",
+  status: 0,
   description: undefined,
 });
 
-const dialogVisible = reactive({
-  title: "",
-  visible: false,
-  type: "create" as "create" | "update" | "detail",
-});
-
-const CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,15}$/;
+const CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
 
 const rules = reactive({
   name: [{ required: true, message: "请输入角色名称", trigger: "blur" }],
@@ -576,7 +436,7 @@ const rules = reactive({
     { required: true, message: "请输入角色编码", trigger: "blur" },
     {
       pattern: CODE_PATTERN,
-      message: "字母开头，2-16位字母/数字/下划线",
+      message: "字母开头，2-64位字母/数字/下划线",
       trigger: "blur",
     },
   ],
@@ -584,100 +444,272 @@ const rules = reactive({
   status: [{ required: true, message: "请选择状态", trigger: "blur" }],
 });
 
+const dataFormRef = ref<InstanceType<typeof FaForm> | null>(null);
+const roleFormRenderKey = ref(0);
+
 const initialFormData: RoleForm = {
   id: undefined,
   name: undefined,
   order: 1,
   code: "",
-  status: "0",
+  status: 0,
   description: undefined,
 };
 
-async function resetForm() {
-  if (dataFormRef.value) {
-    dataFormRef.value.resetFields();
-    dataFormRef.value.clearValidate();
+// ─── CRUD 表单 ───
+const { submitLoading, handleCloseDialog, handleOpenDialog, handleSubmit } = useCrudForm<RoleForm>({
+  formData,
+  initialFormData,
+  dialogVisible,
+  dataFormRef,
+  formRenderKey: roleFormRenderKey,
+  detailApi: RoleAPI.detailRole,
+  createApi: RoleAPI.createRole,
+  updateApi: RoleAPI.updateRole,
+  titles: { create: "新增角色", update: "修改角色", detail: "角色详情" },
+  detailFormData,
+  onCreateSuccess: async () => {
+    await refreshCreate();
+  },
+  onUpdateSuccess: async () => {
+    await refreshUpdate();
+  },
+  onSubmitSuccess: async () => {
+    const userStore = useUserStore();
+    await userStore.refreshPermissions();
+  },
+});
+
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    await handleOpenDialog("create");
+  } finally {
+    createLoading.value = false;
   }
-  Object.assign(formData, initialFormData);
 }
 
-async function handleCloseDialog() {
-  dialogVisible.visible = false;
-  await resetForm();
+function scopeText(scope?: number | null) {
+  return (
+    ({ 1: "仅本人", 2: "本部门及以下", 3: "全部", 4: "自定义部门" } as Record<number, string>)[
+      Number(scope)
+    ] ?? "—"
+  );
 }
 
-async function handleOpenDialog(type: "create" | "update" | "detail", id?: number) {
-  dialogVisible.type = type;
-  if (id) {
-    const response = await RoleAPI.detailRole(id);
-    if (type === "detail") {
-      dialogVisible.title = "角色详情";
-      Object.assign(detailFormData.value, response.data.data);
-    } else if (type === "update") {
-      dialogVisible.title = "修改角色";
-      Object.assign(formData, response.data.data);
-    }
-  } else {
-    dialogVisible.title = "新增角色";
-    formData.id = undefined;
+const opCtx = {
+  onPerm: handleOpenAssignPermDialog,
+  onDetail: (id: number) => void handleOpenDialog("detail", id),
+  onEdit: (id: number) => void handleOpenDialog("update", id),
+  onDelete: deleteRoleRow,
+};
+
+const roleDialogFormItems = computed<FormItem[]>(() => [
+  {
+    label: "角色名称",
+    key: "name",
+    type: "input",
+    span: 12,
+    props: { placeholder: "请输入角色名称" },
+  },
+  {
+    label: "排序",
+    key: "order",
+    type: "number",
+    span: 12,
+    props: {
+      controlsPosition: "right",
+      min: 0,
+      style: { width: "100px" },
+    },
+  },
+  {
+    label: "角色编码",
+    key: "code",
+    type: "input",
+    span: 12,
+    props: {
+      placeholder: "字母开头，2-64位字母/数字/下划线",
+      maxlength: 64,
+      showWordLimit: true,
+    },
+  },
+  {
+    label: "状态",
+    key: "status",
+    type: "radiogroup",
+    span: 12,
+    props: {
+      options: [
+        { label: "启用", value: 0 },
+        { label: "停用", value: 1 },
+      ],
+    },
+  },
+  {
+    label: "描述",
+    key: "description",
+    type: "input",
+    span: 24,
+    props: {
+      type: "textarea",
+      rows: 4,
+      maxlength: 100,
+      showWordLimit: true,
+      placeholder: "请输入描述",
+    },
+  },
+]);
+
+const {
+  columns,
+  columnChecks,
+  data,
+  loading,
+  error,
+  pagination,
+  searchParams,
+  getData,
+  replaceSearchParams,
+  resetSearchParams,
+  handleSizeChange,
+  handleCurrentChange,
+  refreshData,
+  refreshCreate,
+  refreshUpdate,
+  refreshRemove,
+} = useTable({
+  core: {
+    apiFn: RoleAPI.listRole,
+    apiParams: {
+      page_no: 1,
+      page_size: 10,
+    },
+    columnsFactory: resolveStatusColumns<RoleTable>(() => [
+      { type: "selection", width: 48, fixed: "left" },
+      { type: "globalIndex", width: 56, label: "序号" },
+      { prop: "name", label: "角色名称", minWidth: 120, showOverflowTooltip: true },
+      { prop: "code", label: "角色编码", minWidth: 110, showOverflowTooltip: true },
+      {
+        prop: "data_scope",
+        label: "数据权限",
+        minWidth: 140,
+        status: {
+          1: { type: "primary", text: "仅本人数据权限" },
+          2: { type: "warning", text: "本部门及以下数据权限" },
+          3: { type: "success", text: "全部数据权限" },
+          4: { type: "info", text: "自定义部门及子部门" },
+        },
+      },
+      { prop: "order", label: "排序", width: 80, showOverflowTooltip: true },
+      {
+        prop: "status",
+        label: "状态",
+        width: 80,
+        status: {
+          0: { type: "success", text: "启用" },
+          1: { type: "danger", text: "停用" },
+        },
+      },
+      { prop: "description", label: "描述", minWidth: 120, showOverflowTooltip: true },
+      {
+        prop: "created_time",
+        label: "创建时间",
+        width: 190,
+        formatter: (row: { created_time?: string | null; updated_time?: string | null }) =>
+          formatDateTime(row.created_time),
+        sortable: true,
+        showOverflowTooltip: true,
+      },
+      {
+        prop: "operation",
+        label: "操作",
+        width: 200,
+        fixed: "right",
+        align: "center",
+        formatter: (row: RoleTable) => formatRoleOperationCell(row, opCtx),
+      },
+    ]),
+  },
+});
+
+const roleCrudCols = toCrudCols(columns);
+
+const exportQueryParams = computed(() => {
+  const sp = stripPaginationParams(searchParams as Record<string, unknown>);
+  return normalizeRoleQuery(sp) as unknown as Record<string, unknown>;
+});
+
+const roleExportContentConfig = computed(() => ({
+  permPrefix: "module_system:role",
+  cols: roleCrudCols.value,
+  exportsBlobAction: async (params: IObject) => {
+    const base = { ...(exportQueryParams.value as Record<string, unknown>) };
+    const merged = normalizeRoleQuery({ ...base, ...params } as Record<string, unknown>);
+    const res = await RoleAPI.exportRole(merged as TablePageQuery);
+    return res.data as Blob;
+  },
+}));
+
+const { exportVisible, openExport } = useImportExport();
+
+async function handleSearchBarSearch(params: RoleSearchForm) {
+  await searchBarRef.value?.validate?.();
+  replaceSearchParams(buildRoleReplaceParams(params));
+  await getData();
+}
+
+async function onResetSearch() {
+  searchForm.value = {
+    name: undefined,
+    status: undefined,
+    created_id: undefined,
+    updated_id: undefined,
+    created_time: undefined,
+    updated_time: undefined,
+  };
+  await resetSearchParams();
+}
+
+async function handleBatchDelete() {
+  const ids = selectedIds.value;
+  if (ids.length === 0) return;
+  try {
+    await confirmBatchDelete(
+      ids.length,
+      selectedRows.value.map((r) => String(r.name ?? r.id))
+    );
+    batchDeleting.value = true;
+    await RoleAPI.deleteRole(ids);
+    const userStore = useUserStore();
+    await userStore.refreshPermissions();
+    faTableRef.value?.elTableRef?.clearSelection();
+    await refreshRemove();
+  } catch {
+    // 用户取消
+  } finally {
+    batchDeleting.value = false;
   }
-  dialogVisible.visible = true;
 }
 
-async function handleSubmit() {
-  dataFormRef.value.validate(async (valid: boolean) => {
-    if (valid) {
-      submitLoading.value = true;
-      const id = formData.id;
-      try {
-        if (id) {
-          await RoleAPI.updateRole(id, { id, ...formData });
-        } else {
-          await RoleAPI.createRole(formData);
-        }
-        dialogVisible.visible = false;
-        await resetForm();
-        refreshList();
-        const userStore = useUserStore();
-        await userStore.getUserInfo();
-      } catch (error: unknown) {
-        console.error(error);
-      } finally {
-        submitLoading.value = false;
-      }
-    }
-  });
-}
-
-async function handleMoreClick(status: string) {
-  const rows = contentRef.value?.getSelectionData() as RoleTable[] | undefined;
-  const ids = (rows ?? []).map((r) => r.id).filter((id): id is number => id != null);
+async function handleMoreClick(value: "enable" | "disable") {
+  const ids = selectedIds.value;
   if (!ids.length) {
     ElMessage.warning("请先选择要操作的数据");
     return;
   }
-  ElMessageBox.confirm(`确认${status === "0" ? "启用" : "停用"}该项数据?`, "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  })
-    .then(async () => {
-      try {
-        await RoleAPI.batchRole({ ids, status });
-        refreshList();
-        const userStore = useUserStore();
-        await userStore.getUserInfo();
-      } catch (error: unknown) {
-        console.error(error);
-      }
-    })
-    .catch(() => {
-      ElMessageBox.close();
-    });
-}
-
-function handleOpenAssignPermDialog(roleId: number, roleName: string) {
-  checkedRole.value = { id: roleId, name: roleName };
-  drawerVisible.value = true;
+  try {
+    await confirmToggleStatus(value);
+    moreLoading.value = true;
+    const status = value === "enable" ? 0 : 1;
+    await RoleAPI.batchRole({ ids, status });
+    await refreshData();
+    const userStore = useUserStore();
+    await userStore.refreshPermissions();
+  } catch {
+    // 用户取消
+  } finally {
+    moreLoading.value = false;
+  }
 }
 </script>

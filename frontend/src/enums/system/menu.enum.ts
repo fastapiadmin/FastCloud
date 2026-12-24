@@ -5,3 +5,9 @@ export enum MenuTypeEnum {
   BUTTON = 3, // 按钮
   EXTLINK = 4, // 外链
 }
+
+/** 菜单可见范围（与后端 menu.scope 一致） */
+export enum MenuClientEnum {
+  PC = "web",
+  APP = "app",
+}

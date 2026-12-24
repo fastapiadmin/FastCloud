@@ -1,14 +1,8 @@
 module.exports = {
   extends: [
-    "stylelint-config-recommended",
+    "stylelint-config-standard",
     "stylelint-config-recommended-scss",
-    "stylelint-config-recommended-vue/scss",
-    "stylelint-config-html/vue",
     "stylelint-config-recess-order",
-  ],
-
-  plugins: [
-    "stylelint-prettier", // 统一代码风格，格式冲突时以 Prettier 规则为准
   ],
   overrides: [
     {
@@ -21,18 +15,63 @@ module.exports = {
     },
   ],
   rules: {
-    "prettier/prettier": true, // 强制执行 Prettier 格式化规则（需配合 .prettierrc 配置文件）
-    "no-empty-source": null, //  允许空的样式文件
-    "declaration-property-value-no-unknown": null, // 允许非常规数值格式 ,如 height: calc(100% - 50)
-    // 允许使用未知伪类
+    "import-notation": "string",
+    "selector-class-pattern": null,
+    "custom-property-pattern": null,
+    "keyframes-name-pattern": null,
+    "no-descending-specificity": null,
+    "no-empty-source": null,
+    "property-no-vendor-prefix": null,
+    "at-rule-empty-line-before": null,
+    // 允许 placeholder mixin 中必要的浏览器前缀（:-ms-input-placeholder、::-webkit-input-placeholder）
+    "selector-no-vendor-prefix": [
+      true,
+      {
+        ignoreSelectors: ["::-webkit-input-placeholder", ":-ms-input-placeholder"],
+      },
+    ],
+    // 允许 Vue SFC :deep() / ::deep / :global() / :slotted() 伪选择器
     "selector-pseudo-class-no-unknown": [
       true,
       {
-        ignorePseudoClasses: ["global", "export", "deep"],
+        ignorePseudoClasses: ["global", "export", "deep", "slotted"],
       },
     ],
-    // 允许使用未知伪元素
-    "at-rule-no-unknown": null, // 禁用默认的未知 at-rule 检查
-    "scss/at-rule-no-unknown": true, // 启用 SCSS 特定的 at-rule 检查
+    "selector-pseudo-element-no-unknown": [
+      true,
+      {
+        ignorePseudoElements: ["deep"],
+      },
+    ],
+    // 允许 SCSS + Tailwind CSS v4 专属 at-rules
+    "at-rule-no-unknown": null,
+    // 允许注释前无空行（section 分隔注释紧凑排版更清晰）
+    "comment-empty-line-before": null,
+    "scss/at-rule-no-unknown": [
+      true,
+      {
+        ignoreAtRules: [
+          "apply",
+          "use",
+          "mixin",
+          "include",
+          "extend",
+          "each",
+          "if",
+          "else",
+          "for",
+          "while",
+          "reference",
+          "tailwind",
+          "theme",
+          "utility",
+          "source",
+          "custom-variant",
+          "layer",
+          "config",
+          "plugin",
+        ],
+      },
+    ],
   },
 };

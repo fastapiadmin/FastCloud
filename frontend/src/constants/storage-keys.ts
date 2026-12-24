@@ -15,8 +15,6 @@ export const REMEMBER_ME_KEY = "remember_me";
 export const DICT_CACHE_KEY = "dict_cache";
 
 // 🎨 系统设置相关
-export const TITLE_KEY = "title";
-export const VERSION_KEY = "version";
 export const SHOW_TAGS_VIEW_KEY = "showTagsView";
 export const SHOW_APP_LOGO_KEY = "showAppLogo";
 export const SHOW_WATERMARK_KEY = "showWatermark";
@@ -25,6 +23,7 @@ export const SHOW_MENU_SEARCH_KEY = "showMenuSearch";
 export const SHOW_FULLSCREEN_KEY = "showFullscreen";
 export const SHOW_SIZE_SELECT_KEY = "showSizeSelect";
 export const SHOW_LANG_SELECT_KEY = "showLangSelect";
+export const SHOW_NOTIFICATION_KEY = "showNotification";
 export const SHOW_GUIDE_KEY = "showGuide"; // 引导功能开关
 export const LAYOUT_KEY = "layout";
 export const SIDEBAR_COLOR_SCHEME_KEY = "sidebarColorScheme";
@@ -51,8 +50,6 @@ export const CACHE_KEYS = {
 
 // 设置相关键集合
 export const SETTINGS_KEYS = {
-  TITLE: TITLE_KEY,
-  VERSION: VERSION_KEY,
   SHOW_TAGS_VIEW: SHOW_TAGS_VIEW_KEY,
   SHOW_APP_LOGO: SHOW_APP_LOGO_KEY,
   SHOW_WATERMARK: SHOW_WATERMARK_KEY,
@@ -61,6 +58,7 @@ export const SETTINGS_KEYS = {
   SHOW_FULLSCREEN: SHOW_FULLSCREEN_KEY,
   SHOW_SIZE_SELECT: SHOW_SIZE_SELECT_KEY,
   SHOW_LANG_SELECT: SHOW_LANG_SELECT_KEY,
+  SHOW_NOTIFICATION: SHOW_NOTIFICATION_KEY,
   SHOW_GUIDE: SHOW_GUIDE_KEY,
   SIDEBAR_COLOR_SCHEME: SIDEBAR_COLOR_SCHEME_KEY,
   LAYOUT: LAYOUT_KEY,

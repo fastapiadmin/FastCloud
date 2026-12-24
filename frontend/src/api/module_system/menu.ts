@@ -1,4 +1,4 @@
-import request from "@/utils/request";
+import { request } from "@utils";
 
 const API_PATH = "/system/menu";
 
@@ -44,7 +44,7 @@ const MenuAPI = {
 
   batchMenu(body: BatchType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/available/setting`,
+      url: `${API_PATH}/status/batch`,
       method: "patch",
       data: body,
     });
@@ -53,11 +53,15 @@ const MenuAPI = {
 
 export default MenuAPI;
 
-export interface MenuPageQuery {
+export interface MenuPageQuery extends BaseQueryParams {
   name?: string;
-  status?: string;
-  created_time?: string[];
-  updated_time?: string[];
+  status?: number;
+  type?: number;
+  permission?: string;
+  route_path?: string;
+  component_path?: string;
+  description?: string;
+  scope?: "web" | "app";
 }
 
 export interface MenuTable extends BaseType {
@@ -66,6 +70,7 @@ export interface MenuTable extends BaseType {
   icon?: string;
   order?: number;
   permission?: string;
+  access_permission?: string | null;
   route_name?: string;
   route_path?: string;
   component_path?: string;
@@ -79,6 +84,15 @@ export interface MenuTable extends BaseType {
   params?: { key: string; value: string }[];
   affix?: boolean;
   children?: MenuTable[];
+  link?: string;
+  is_iframe?: boolean;
+  is_hide_tab?: boolean;
+  active_path?: string;
+  show_badge?: boolean;
+  show_text_badge?: string;
+  scope?: "web" | "app";
+  status?: number;
+  description?: string;
 }
 
 export interface MenuForm extends BaseFormType {
@@ -87,6 +101,7 @@ export interface MenuForm extends BaseFormType {
   icon?: string;
   order?: number;
   permission?: string;
+  access_permission?: string | null;
   route_name?: string;
   route_path?: string;
   component_path?: string;
@@ -98,6 +113,15 @@ export interface MenuForm extends BaseFormType {
   title?: string;
   params?: KeyValue[];
   affix?: boolean;
+  link?: string;
+  is_iframe?: boolean;
+  is_hide_tab?: boolean;
+  active_path?: string;
+  show_badge?: boolean;
+  show_text_badge?: string;
+  scope?: "web" | "app";
+  status?: number;
+  description?: string;
 }
 
 export interface KeyValue {

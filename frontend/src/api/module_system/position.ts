@@ -1,10 +1,10 @@
-import request from "@/utils/request";
+import { request } from "@utils";
 
 const API_PATH = "/system/position";
 
 const PositionAPI = {
   listPosition(query?: PositionPageQuery) {
-    return request<ApiResponse<PageResult<PositionTable[]>>>({
+    return request<ApiResponse<PageResult<PositionTable>>>({
       url: `${API_PATH}/list`,
       method: "get",
       params: query,
@@ -44,40 +44,48 @@ const PositionAPI = {
 
   batchPosition(body: BatchType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/available/setting`,
+      url: `${API_PATH}/status/batch`,
       method: "patch",
       data: body,
     });
   },
 
-  exportPosition(body: PositionPageQuery) {
+  exportPosition(query: PositionPageQuery) {
     return request<Blob>({
       url: `${API_PATH}/export`,
       method: "post",
-      data: body,
+      data: query,
       responseType: "blob",
+    });
+  },
+
+  getPositionOptions() {
+    return request<ApiResponse<OptionType[]>>({
+      url: `${API_PATH}/options`,
+      method: "get",
     });
   },
 };
 
 export default PositionAPI;
 
-export interface PositionPageQuery extends PageQuery {
+export interface PositionPageQuery extends PageQuery, UserByQueryParams {
   name?: string;
-  status?: string;
-  created_id?: number;
-  created_time?: string[];
-  updated_time?: string[];
+  status?: number;
 }
 
 export interface PositionTable extends BaseType {
   name?: string;
+  code?: string;
   order?: number;
-  created_by?: CommonType;
-  updated_by?: CommonType;
+  status?: number;
+  description?: string;
 }
 
 export interface PositionForm extends BaseFormType {
   name?: string;
+  code?: string;
   order?: number;
+  status?: number;
+  description?: string;
 }

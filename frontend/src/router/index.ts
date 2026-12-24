@@ -1,94 +1,37 @@
 import type { App } from "vue";
-import { createRouter, createWebHashHistory, type RouteRecordRaw } from "vue-router";
-export const Layout = () => import("@/layouts/index.vue");
-/**
- * 静态路由
- */
-export const constantRoutes: RouteRecordRaw[] = [
-  {
-    path: "/redirect",
-    meta: { hidden: true },
-    component: Layout,
-    children: [
-      {
-        path: "/redirect/:path(.*)",
-        component: () => import("@/views/redirect/index.vue"),
-      },
-    ],
-  },
-  {
-    path: "/login",
-    name: "Login",
-    meta: { hidden: true },
-    component: () => import("@/views/module_system/auth/index.vue"),
-  },
-  {
-    path: "/401",
-    name: "401",
-    meta: { hidden: true, title: "401" },
-    component: () => import("@/views/error/401.vue"),
-  },
-  {
-    path: "/404",
-    name: "404",
-    meta: { hidden: true, title: "404" },
-    component: () => import("@/views/error/404.vue"),
-  },
-  {
-    path: "/500",
-    name: "500",
-    meta: { hidden: true, title: "500" },
-    component: () => import("@/views/error/500.vue"),
-  },
-  {
-    path: "/",
-    name: "/",
-    redirect: "/home",
-    component: Layout,
-    children: [
-      {
-        path: "home",
-        component: () => import("@/views/dashboard/index.vue"),
-        // 用于 keep-alive 功能，需要与 SFC 中自动推导或显式声明的组件名称一致
-        // 参考文档: https://cn.vuejs.org/guide/built-ins/keep-alive.html#include-exclude
-        name: "Home",
-        meta: {
-          title: "首页",
-          icon: "homepage",
-          affix: true,
-          keepAlive: true,
-        },
-      },
-      {
-        path: "profile",
-        name: "Profile",
-        meta: { title: "个人中心", icon: "user", hidden: true },
-        component: () => import("@/views/current/profile.vue"),
-      },
-    ],
-  },
-  // 通配 404 必须置于静态路由最后，否则会抢先匹配 /、/home 等
-  {
-    path: "/:pathMatch(.*)*",
-    component: () => import("@/views/error/404.vue"),
-    meta: { hidden: true, title: "404" },
-  },
-];
+import { createRouter, createWebHashHistory } from "vue-router";
+import { HOME_ROUTE_NAME, ROOT_LAYOUT_ROUTE_NAME, staticRoutes } from "./routes";
+import { setupAfterEachGuard, setupBeforeEachGuard } from "./guards";
+import "@utils/ui";
 
 /**
- * 创建路由
+ * 路由入口：`staticRoutes` 首屏注册；业务路由由守卫内 `RouteRegistry` 动态挂载。
+ * `initRouter` 注册前置/后置守卫并 `app.use(router)`。
+ *
+ * 选择 Hash 模式（createWebHashHistory）而非 History 模式的原因：
+ * - 纯静态部署场景下无需服务端 URL 回落配置（NGINX try_files 等）
+ * - 兼容 Electron 等非 HTTP 协议环境
+ * - 开发环境 HMR 不受影响
  */
-const router = createRouter({
+export const router = createRouter({
   history: createWebHashHistory(),
-  routes: constantRoutes,
-  // 刷新时，滚动条位置还原
+  routes: staticRoutes,
   scrollBehavior: () => ({ left: 0, top: 0 }),
 });
 
-// 全局注册 router
-// 为了捕获并处理全局错误，在注册路由时添加错误处理
-export function setupRouter(app: App<Element>) {
+/** 注册守卫 + 挂载 router 到 Vue app（在 main.ts 调用） */
+export async function initRouter(app: App<Element>): Promise<void> {
+  setupBeforeEachGuard(router);
+  setupAfterEachGuard(router);
   app.use(router);
 }
 
-export default router;
+/** 首页 path，供外部获取（须与静态路由首页子路由 path 一致） */
+export const HOME_PAGE_PATH = "/home";
+
+export { HOME_ROUTE_NAME, ROOT_LAYOUT_ROUTE_NAME };
+
+/** iframe 路由管理器 */
+export { IframeRouteManager } from "./routes";
+/** 菜单处理（获取、过滤、壳层补全） */
+export { MenuProcessor, builtinFrontendRoutes } from "./MenuProcessor";

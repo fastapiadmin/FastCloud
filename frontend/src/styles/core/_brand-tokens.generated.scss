@@ -1,0 +1,62 @@
+// 品牌色与基础尺寸变量定义，请勿手改。
+:root {
+  --fa-brand-blue: #4f6bff;
+  --fa-brand-violet: #6d5bff;
+  --fa-brand-gradient: linear-gradient(135deg, #4f6bff 0%, #6d5bff 100%);
+  --fa-canvas: #f5f6f8;
+  --fa-radius-xs: 6px;
+  --fa-radius-sm: 8px;
+  --fa-radius-md: 12px;
+  --fa-radius-lg: 16px;
+  --fa-radius-pill: 999px;
+  --fa-space-1: 4px;
+  --fa-space-2: 8px;
+  --fa-space-3: 12px;
+  --fa-space-4: 16px;
+  --fa-space-5: 20px;
+  --fa-space-6: 24px;
+  --fa-font-xs: 12px;
+  --fa-font-sm: 13px;
+  --fa-font-md: 14px;
+  --fa-font-lg: 16px;
+  --fa-font-xl: 20px;
+  --fa-font-xxl: 24px;
+  --fa-control-h-sm: 24px;
+  --fa-control-h-md: 32px;
+  --fa-control-h-lg: 40px;
+  --fa-table-row-h: 40px;
+  --fa-table-header-h: 44px;
+  --fa-page-padding: 16px;
+  --fa-header-h: 56px;
+  --fa-shadow-card: 0 1px 2px rgb(16 24 40 / 4%);
+  --fa-shadow-pop: 0 4px 16px rgb(16 24 40 / 8%), 0 2px 8px rgb(16 24 40 / 4%);
+  --fa-shadow-modal: 0 24px 64px rgb(16 24 40 / 18%);
+  --fa-font-sans: inter, "SF Pro Display", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --fa-table-header-bg: #f9fafb;
+  --fa-input-bg: #fff;
+  --fa-dialog-bg: #fff;
+  --fa-popover-bg: #fff;
+  --fa-overlay-bg: rgb(0 0 0 / 50%);
+  --el-fill-color-blank: var(--fa-input-bg);
+  --el-dialog-bg-color: var(--fa-dialog-bg);
+  --el-bg-color-overlay: var(--fa-popover-bg);
+  --el-overlay-color-lighter: var(--fa-overlay-bg);
+}
+
+html.dark {
+  --fa-canvas: #15181e;
+  --fa-surface: #15181e;
+  --fa-surface-2: #191d24;
+  --fa-border: #262b34;
+  --fa-text-1: #e5e7eb;
+  --fa-text-2: #a3aab8;
+  --fa-text-3: #8b93a1;
+  --fa-shadow-card: 0 1px 2px rgb(0 0 0 / 35%);
+  --fa-shadow-pop: 0 4px 16px rgb(0 0 0 / 35%), 0 2px 8px rgb(0 0 0 / 25%);
+  --fa-shadow-modal: 0 24px 64px rgb(0 0 0 / 45%);
+  --fa-table-header-bg: #1b1e24;
+  --fa-input-bg: #1b1e24;
+  --fa-dialog-bg: #1b1e24;
+  --fa-popover-bg: #23262e;
+  --fa-overlay-bg: rgb(0 0 0 / 65%);
+}
